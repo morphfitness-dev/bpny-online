@@ -376,11 +376,11 @@
     $("back").addEventListener("click", function(){ if(run && !run.saved && !window.confirm("Stop here? This drill's result will not be saved.")) return; stopRun(); });
     $("fs2").addEventListener("click", toggleFs);
     var f = $("fr");
-    f.addEventListener("load", function(){ try{ f.contentWindow.postMessage({ bpnyConfig: true, settings: run.settings, autostart: auto }, "*"); }catch(e){} });
+    f.addEventListener("load", function(){ try{ f.contentWindow.postMessage({ bpnyConfig: true, settings: run.settings, autostart: auto }, location.origin); }catch(e){} });
     markSeen(d.id);
   }
   window.addEventListener("message", async function(ev){
-    var f = $("fr"); if(!run || !f || ev.source !== f.contentWindow) return;
+    var f = $("fr"); if(!run || !f || ev.source !== f.contentWindow || ev.origin !== location.origin) return;
     var m = ev.data; if(!m || m.bpny !== true || !m.payload || run.saved) return;
     run.saved = true;
     var r0 = run, item = { assignment: r0.s.id, step: r0.i, drill: r0.drill.id, payload: m.payload, meta: Object.assign(C.deviceMeta(hz), { sec: Math.round((Date.now() - r0.startedAt) / 1000), settings: r0.settings, carried: r0.carried || [] }), client_ts: new Date().toISOString() };

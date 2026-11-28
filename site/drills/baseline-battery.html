@@ -158,34 +158,19 @@
   </div>
   <p class="foot">Timing runs in your browser, so reaction times are relative to this device, not lab-grade. Screen size and sitting distance change what these tests demand.</p>
 </div>
+<script src="kit.js"></script>
 <script>
 (function(){
 "use strict";
 
-/* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
-window.addEventListener("message", function(ev){
-  var m = ev.data;
-  if(!m || m.bpnyConfig !== true) return;
-  try{
-    var s = m.settings || {};
-    Object.keys(s).forEach(function(id){
-      var el = document.getElementById(id);
-      if(!el || el.tagName !== "SELECT") return;
-      var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
-      if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
-    });
-    if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
-  }catch(e){}
-});
 
-/* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
-function bpnyReport(p){
-  try{
-    var msg = { bpny: true, drill: "baseline-battery", payload: p };
-    if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
-    window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
-  }catch(e){}
-}
+/* Result reporting and the number helpers live in kit.js (shared by every drill). */
+function bpnyReport(p){ BPNYKit.report("baseline-battery", p, false); }
+function _bpMax(a){ return BPNYKit.max(a); }
+function _bpAvg(a){ return BPNYKit.avg(a); }
+function _bpPct(x){ return BPNYKit.pct(x); }
+function _bpSec(x){ return BPNYKit.sec(x); }
+function _bpAddTime(p, a, kind, mult){ return BPNYKit.addTime(p, a, kind, mult); }
 
 /* ================= SETTINGS ================= */
 /* Every test here has FIXED difficulty on purpose, so a retest is comparable with the first run.

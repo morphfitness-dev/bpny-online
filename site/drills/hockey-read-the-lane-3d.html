@@ -85,39 +85,20 @@
   </div>
   <p class="foot">Rink drawn to standard dimensions (200 ft × 85 ft, this view shows one half). Check dimensions and rules for your age group before using it in a program. Browser timing is not lab-grade.</p>
 </div>
+<script src="kit.js"></script>
 <script>
 (function(){
   "use strict";
   var DRILL_ID = "hockey-read-the-lane-3d";
 
-  /* ===== settings sent by the BPNY hub's session builder (ignored when opened on its own) ===== */
-  window.addEventListener("message", function(ev){
-    var m = ev.data;
-    if(!m || m.bpnyConfig !== true) return;
-    try{
-      var s = m.settings || {};
-      Object.keys(s).forEach(function(id){
-        var el = document.getElementById(id);
-        if(!el || el.tagName !== "SELECT") return;
-        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
-        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
-      });
-      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
-    }catch(e){}
-  });
 
-  /* ===== report to the BPNY hub (does nothing when opened on its own) ===== */
-  function bpnyReport(p){
-    try{
-      var msg = { bpny: true, drill: DRILL_ID, payload: p };
-      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
-      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
-    }catch(e){}
-  }
-  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
-  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
-  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
-  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  /* Result reporting and the number helpers live in kit.js (shared by every drill). */
+  function bpnyReport(p){ BPNYKit.report(DRILL_ID, p, function(){ return typeof G !== "undefined" && G ? G.results : null; }); }
+  function _bpMax(a){ return BPNYKit.max(a); }
+  function _bpAvg(a){ return BPNYKit.avg(a); }
+  function _bpPct(x){ return BPNYKit.pct(x); }
+  function _bpSec(x){ return BPNYKit.sec(x); }
+  function _bpAddTime(p, a, kind, mult){ return BPNYKit.addTime(p, a, kind, mult); }
   function bpnyHook(){
     try{
       var r = G.results, c = r.filter(function(x){ return x.correct; });
