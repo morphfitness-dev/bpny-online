@@ -96,7 +96,10 @@ create policy admin_all_results on public.results for all to authenticated using
 -- redeem_attempts: no policy at all, so nobody can read it through the API.
 
 -- Athletes get NO direct table access. They only use the functions below.
-revoke all on all tables in schema public from anon, authenticated;
+-- (Lists its own tables rather than "all tables in schema public", so running this file again later cannot
+-- remove the access that later files grant on their tables.)
+revoke all on public.admins, public.athletes, public.device_links, public.assignments, public.results, public.redeem_attempts
+  from anon, authenticated;
 grant select, insert, update, delete on public.athletes, public.assignments, public.results, public.device_links to authenticated;
 grant select on public.admins to authenticated;
 

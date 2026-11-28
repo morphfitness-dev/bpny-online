@@ -119,7 +119,7 @@
   function fmtDT(s){ if(!s) return ""; var d = new Date(s); return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
 
   /* ---------- login ---------- */
-  function showNotSetUp(){ root.innerHTML = "<div class='panel login'><h1>Not set up yet</h1><p class='dim'>Fill in config.js with your Supabase project URL and public key (SETUP-GUIDE.txt, step 3), then reload.</p></div>"; }
+  function showNotSetUp(){ root.innerHTML = "<div class='panel login'><h1>Not set up yet</h1><p class='dim'>Fill in config.js with your Supabase project URL and public key (docs/SETUP.md), then reload.</p></div>"; }
   function showLogin(msg){
     root.innerHTML = "<div class='panel login'><h1>BPNY Admin</h1><p class='dim'>Coach login.</p><form id='lf'><label for='em'>Email</label><input id='em' type='email' autocomplete='username' required><label for='pw' style='margin-top:10px'>Password</label><input id='pw' type='password' autocomplete='current-password' required>" +
       "<div class='err' id='err' role='alert'>" + esc(msg || "") + "</div><div style='margin-top:10px'><button class='btn' id='go' type='submit'>Log in</button></div></form></div>";
@@ -127,7 +127,7 @@
       ev.preventDefault(); $("go").disabled = true; $("err").textContent = "";
       try{
         await api.adminLogin($("em").value.trim(), $("pw").value);
-        if(!(await api.isAdmin())){ await api.adminSignOut(); showLogin("That login works, but it is not an admin. Run setup/2-make-me-admin.sql for this email."); return; }
+        if(!(await api.isAdmin())){ await api.adminSignOut(); showLogin("That login works, but it is not an admin. Run supabase/make-me-admin.sql for this email."); return; }
         await boot();
       }catch(e){ $("err").textContent = "Could not log in: " + e.message; $("go").disabled = false; }
     });
@@ -137,14 +137,14 @@
   async function refresh(){
     var r = await Promise.all([api.listAthletes(), api.listAssignments(), api.listResults()]);
     S.athletes = r[0]; S.assignments = r[1]; S.results = r[2]; S.loaded = true;
-    try{                                    // these need setup/3-schedule-streaks.sql
+    try{                                    // these need supabase/migrations/20261101000200_schedule_streaks_badges.sql
       var n = await Promise.all([api.listWorkouts(), api.listBadges(), api.listRewards(), api.streaks(C.dateStr())]);
       S.workouts = n[0]; S.badges = n[1]; S.rewards = {}; n[2].forEach(function(x){ S.rewards[x.badge_key] = x.reward_text || ""; }); S.streaks = n[3]; S.needsUpdate = "";
     }catch(e){ S.needsUpdate = e.message || "update missing"; S.workouts = []; S.badges = []; S.streaks = []; }
   }
   async function boot(){
     root.innerHTML = "<p class='dim'>Loading...</p>";
-    try{ await refresh(); }catch(e){ root.innerHTML = "<div class='panel'>Could not load data: " + esc(e.message) + "<p class='dim'>Did you run setup/1-schema.sql? Try the Setup check tab after fixing.</p><button class='btn' id='rl'>Try again</button></div>"; $("rl").onclick = boot; return; }
+    try{ await refresh(); }catch(e){ root.innerHTML = "<div class='panel'>Could not load data: " + esc(e.message) + "<p class='dim'>Did you run the files in supabase/migrations? Try the Setup check tab after fixing.</p><button class='btn' id='rl'>Try again</button></div>"; $("rl").onclick = boot; return; }
     shell();
   }
   function shell(){
@@ -162,7 +162,7 @@
     ({ athletes: viewAthletes, workouts: viewWorkouts, calendar: viewCalendar, programs: viewPrograms, results: viewResults, baselines: viewBaselines, streaks: viewStreaks, check: viewCheck })[S.tab](v);
   }
   function viewNeedsUpdate(v){
-    v.innerHTML = "<div class='panel' style='border-color:var(--gold)'><h2 style='margin-top:0'>One more setup step</h2><p>This tab needs the database update. In Supabase, open <b>SQL Editor</b>, click <b>New query</b>, paste the whole file <b>setup/3-schedule-streaks.sql</b>, and click <b>Run</b>. Then come back here and click Refresh.</p><p class='dim small'>What the database said: " + esc(S.needsUpdate) + "</p><button class='btn' id='again'>Refresh</button></div>";
+    v.innerHTML = "<div class='panel' style='border-color:var(--gold)'><h2 style='margin-top:0'>One more setup step</h2><p>This tab needs the database update. In Supabase, open <b>SQL Editor</b>, click <b>New query</b>, paste the whole file <b>supabase/migrations/20261101000200_schedule_streaks_badges.sql</b>, and click <b>Run</b>. Then come back here and click Refresh.</p><p class='dim small'>What the database said: " + esc(S.needsUpdate) + "</p><button class='btn' id='again'>Refresh</button></div>";
     $("again").onclick = async function(){ try{ await refresh(); render(); }catch(e){ fail(e); } };
   }
   function streakOf(id){ var s = S.streaks.filter(function(x){ return x.athlete_id === id; })[0]; return s || null; }
@@ -770,21 +770,21 @@
       function add(ok, text, fix){ lines.push("<div style='margin:6px 0'>" + (ok ? "<span class='tag ok'>OK</span>" : "<span class='tag no'>FIX</span>") + " " + esc(text) + (!ok && fix ? "<div class='dim small' style='margin-left:46px'>" + esc(fix) + "</div>" : "") + "</div>"); out.innerHTML = lines.join(""); }
       try{
         add(true, "Config is filled in and the page can talk to Supabase.");
-        var adm = await api.isAdmin(); add(adm, "You are logged in as an admin.", "Run setup/2-make-me-admin.sql with your email.");
-        try{ var a = await api.listAthletes(); add(true, "Admin can read the athletes table (" + a.length + " row(s))."); }catch(e){ add(false, "Could not read athletes: " + e.message, "Run setup/1-schema.sql."); }
+        var adm = await api.isAdmin(); add(adm, "You are logged in as an admin.", "Run supabase/make-me-admin.sql with your email.");
+        try{ var a = await api.listAthletes(); add(true, "Admin can read the athletes table (" + a.length + " row(s))."); }catch(e){ add(false, "Could not read athletes: " + e.message, "Run every file in supabase/migrations, in order."); }
         try{ var w = await api.listWorkouts(); await api.listBadges(); await api.streaks(C.dateStr()); add(true, "Calendar, streak and rewards update is installed (" + w.length + " saved workout(s))."); }
-        catch(e){ add(false, "Calendar/streak update is missing or broken: " + e.message, "Run setup/3-schedule-streaks.sql in the Supabase SQL Editor (it is safe to run again)."); }
+        catch(e){ add(false, "Calendar/streak update is missing or broken: " + e.message, "Run supabase/migrations/20261101000200_schedule_streaks_badges.sql in the Supabase SQL Editor (it is safe to run again)."); }
         try{ await api.trialsInstalled(); add(true, "Round-by-round storage is installed."); }
-        catch(e){ add(false, "Round-by-round storage is missing: " + e.message, "Run setup/4-trials.sql in the Supabase SQL Editor (safe to run again). Until then, round data is kept inside each result and still downloads."); }
+        catch(e){ add(false, "Round-by-round storage is missing: " + e.message, "Run supabase/migrations/20261101000300_round_by_round_trials.sql in the Supabase SQL Editor (safe to run again). Until then, round data is kept inside each result and still downloads."); }
         if(api.athleteProbe){
           var p = await api.athleteProbe();
           add(p.anon === "ok", "Athlete-style anonymous sign-in: " + p.anon, "In Supabase > Authentication > Sign In / Providers, turn on 'Allow anonymous sign-ins'.");
           if(p.anon === "ok"){
-            add(/^ok|blocked/.test(p.profile) && p.profile.indexOf("FAIL") < 0, "Athlete function my_profile: " + p.profile, "Run setup/1-schema.sql again.");
-            if(p.progress !== undefined) add(String(p.progress).indexOf("FAIL") < 0, "Athlete function my_progress: " + p.progress, "Run setup/3-schedule-streaks.sql.");
-            add(p.readAthletes.indexOf("PROBLEM") < 0, "Athlete cannot read the athletes table: " + p.readAthletes, "Security rules are missing. Run setup/1-schema.sql again before using this with real athletes.");
-            add(p.readResults.indexOf("PROBLEM") < 0, "Athlete cannot read the results table: " + p.readResults, "Security rules are missing. Run setup/1-schema.sql again before using this with real athletes.");
-            if(p.readWorkouts !== undefined) add(p.readWorkouts.indexOf("PROBLEM") < 0 && p.readWorkouts.indexOf("FAIL") < 0, "Athlete cannot read the workouts table: " + p.readWorkouts, "Run setup/3-schedule-streaks.sql (it adds the security rules for the new tables).");
+            add(/^ok|blocked/.test(p.profile) && p.profile.indexOf("FAIL") < 0, "Athlete function my_profile: " + p.profile, "Run every file in supabase/migrations again, in order.");
+            if(p.progress !== undefined) add(String(p.progress).indexOf("FAIL") < 0, "Athlete function my_progress: " + p.progress, "Run supabase/migrations/20261101000200_schedule_streaks_badges.sql.");
+            add(p.readAthletes.indexOf("PROBLEM") < 0, "Athlete cannot read the athletes table: " + p.readAthletes, "Security rules are missing. Run every file in supabase/migrations again, in order, before using this with real athletes.");
+            add(p.readResults.indexOf("PROBLEM") < 0, "Athlete cannot read the results table: " + p.readResults, "Security rules are missing. Run every file in supabase/migrations again, in order, before using this with real athletes.");
+            if(p.readWorkouts !== undefined) add(p.readWorkouts.indexOf("PROBLEM") < 0 && p.readWorkouts.indexOf("FAIL") < 0, "Athlete cannot read the workouts table: " + p.readWorkouts, "Run supabase/migrations/20261101000200_schedule_streaks_badges.sql (it adds the security rules for the new tables).");
           }
         }
         lines.push("<p class='dim small'>Not tested here: a full athlete login with a real code. Do that yourself once: add a test athlete (with consent), schedule a workout for today, then log in on the athlete page with the code and tap today's session.</p>"); out.innerHTML = lines.join("");

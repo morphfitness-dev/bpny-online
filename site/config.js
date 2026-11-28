@@ -1,4 +1,4 @@
-/* Fill these two values in once (see SETUP-GUIDE.txt, step 3).
+/* Fill these two values in once (see docs/SETUP.md, step 5).
    Both are found in Supabase > Project Settings > API (the project URL and the public "anon" / "publishable" key).
    The public key is meant to be visible in the page. NEVER paste the "service_role" / "secret" key here. */
 window.BPNY_CONFIG = {
