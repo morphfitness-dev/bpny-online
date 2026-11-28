@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+.DS_Store
+# admin backups downloaded from the Setup check tab contain athlete data: never commit them
+bpny-backup*.json
+*.csv

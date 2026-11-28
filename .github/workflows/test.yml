@@ -1,0 +1,23 @@
+name: tests
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:unit
+      - run: npm run test:e2e
+      - name: database tests (local PostgreSQL)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql
+          npm run test:db
