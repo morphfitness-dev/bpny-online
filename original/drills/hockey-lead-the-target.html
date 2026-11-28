@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead the Target (prototype)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --team:#2f86ff; --opp:#ff9f1a; --good:#46c37b; --bad:#e8604c; --gold:#f3b62d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{max-width:calc(68vh * 104 / 88);margin-left:auto;margin-right:auto;display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600} .hud small{color:var(--muted)}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:calc(68vh * 104 / 88);margin:0 auto}
+  canvas{display:block;width:100%;aspect-ratio:104/88;touch-action:manipulation}
+  .msgbar{position:relative;min-height:84px;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;background:rgba(15,18,24,.92);border-top:1px solid var(--line)}
+  .msgbar .txt{font-size:16px;line-height:1.35;white-space:pre-line;text-align:center}
+  .txt.good{color:var(--good)} .txt.bad{color:var(--bad)}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.94);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden],.msgbar[hidden],button[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:620px;width:100%}
+  .card.wide{max-width:900px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p,.card li{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--team);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .box{background:#11151d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .na{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .foot{color:var(--muted);font-size:12px;margin:8px 2px 0}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+
+  .choiceRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .choiceRow:empty{display:none}
+  .msgbar{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lead the Target <small style="color:var(--muted);font-weight:400">prototype</small></h1>
+  <p class="sub">A target moves toward a gold ring. Press Space the instant it reaches the ring.</p>
+  <div class="hud">
+    <span>Round <b id="hRound">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>In play <b id="hSetup">–</b></span>
+    <span>Phase <b id="hTime">–</b></span>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Lead the Target</h2>
+        <p>A puck moves toward a <b>gold ring</b> and stays visible the whole time. <b>Press Space (or click) the instant it reaches the ring.</b> Choose the version. <b>Coming toward you:</b> the puck slides toward you. <b>Across the zone:</b> the puck starts close to you and travels away and across the zone toward the ring, seen from a wider view, so you must judge its depth as well as its sideways movement. At levels 7 and 8 the ring itself drifts across the ice, so you must predict where the puck and ring will meet. Higher levels make it faster and its path harder: straight, then curved, then bouncing off the boards (toward you) or deflecting sharply (across).</p>
+        <p class="small">Prototype: the speeds and tolerances are first guesses and have not been tried with athletes. The target is small at a distance and depth is hard to judge in first-person view, and browser timing is not lab-grade. Plays are generated by the computer.</p>
+        <div class="grid">
+          <div><label for="optLevel">Starting level</label><select id="optLevel"></select></div>
+          <div><label for="optMode">Target</label><select id="optMode"><option value="puck" selected>Coming toward you</option><option value="across">Across the zone (wide view)</option></select></div>
+          <div><label for="optRounds">Rounds</label><select id="optRounds"><option value="10">10</option><option value="12" selected>12</option><option value="14">14</option></select></div>
+        </div>
+        <details style="margin:4px 0 14px"><summary style="cursor:pointer;color:var(--gold)">Difficulty settings (everything is off by default)</summary>
+        <div class="grid" style="margin-top:10px">
+          <div><label for="optHide">Hide the puck</label><select id="optHide"><option value="0" selected>Puck stays visible</option><option value="0.3">Hidden for its last 0.3 s</option><option value="0.6">Hidden for its last 0.6 s</option><option value="0.9">Hidden for its last 0.9 s</option><option value="1.2">Hidden for its last 1.2 s</option></select></div>
+          <div><label for="optSpd">Speed change on the way</label><select id="optSpd"><option value="0" selected>Steady speed</option><option value="0.25">Small (speeds up or slows down about 25%)</option><option value="0.45">Large (about 45%)</option></select></div>
+          <div><label for="optRing">Ring</label><select id="optRing"><option value="vis" selected>Always visible</option><option value="brief">Shown for 1 s, then hidden (remember it)</option></select></div>
+          <div><label for="optTol">Timing window</label><select id="optTol"><option value="auto" selected>Set by level</option><option value="250">±250 ms</option><option value="200">±200 ms</option><option value="150">±150 ms</option><option value="100">±100 ms</option></select></div>
+          <div><label for="optSee">Viewing time</label><select id="optSee"><option value="0" selected>See the whole path</option><option value="1.5">Puck appears for its last 1.5 s only</option><option value="1">Puck appears for its last 1.0 s only</option></select></div>
+          <div><label for="optFar">Distance and size</label><select id="optFar"><option value="near" selected>Normal</option><option value="far">Further away and smaller</option></select></div>
+          <div><label for="optCam">Camera</label><select id="optCam"><option value="0" selected>Steady view</option><option value="0.08">Slow scanning (small sway)</option><option value="0.14">Wider scanning</option></select></div>
+          <div><label for="optRingPath">Moving ring (levels 7 and 8)</label><select id="optRingPath"><option value="straight" selected>Straight path</option><option value="curved">Curved path</option></select></div>
+          <div style="grid-column:1/-1"><label for="optGo">Thinking layer</label><select id="optGo"><option value="off" selected>None</option><option value="colour">Go / no-go: press only for the black puck (ignore red)</option><option value="count">Go / no-go: press only if the puck changes direction the number of times shown</option><option value="which">Which puck: track the colour shown, ignore the other</option></select></div>
+        </div></details>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+    <div class="overlay" id="endOverlay" hidden><div class="card wide" id="endCard"></div></div>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Rink drawn to standard dimensions (200 ft × 85 ft, this view shows one half). Distances and speeds are in feet and feet per second. Check suitability for your age group before using it in a program.</p>
+</div>
+<script>
+(function(){
+  "use strict";
+  var DRILL_ID = "hockey-lead-the-target";
+
+  /* ===== settings sent by the BPNY hub's session builder (ignored when opened on its own) ===== */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ===== report to the BPNY hub (does nothing when opened on its own) ===== */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: DRILL_ID, payload: p };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function bpnyHook(){
+    try{
+      var r = G.results, c = r.filter(function(x){ return x.correct; });
+      bpnyReport({ level: _bpMax(c.map(function(x){ return x.level; })), levelLabel: "Top level correct",
+        accuracy: _bpPct(r.length ? c.length / r.length : null), accuracyLabel: "Plays correct %",
+        extras: { plays: r.length, correct: c.length, finalLevel: G.level, timedOut: r.filter(function(x){ return x.timedOut; }).length,
+                  avgDecisionSec: _bpSec(_bpAvg(c.filter(function(x){ return x.rt !== null; }).map(function(x){ return x.rt; }))) } });
+    }catch(e){}
+  }
+
+  function bpnyHook(medS, medT, bias){
+    try{
+      var r = G.results, c = r.filter(function(x){ return x.correct; });
+      bpnyReport({ level: _bpMax(c.map(function(x){ return x.level; })), levelLabel: "Top level correct",
+        accuracy: _bpPct(r.length ? c.length / r.length : null), accuracyLabel: "Plays correct %",
+        extras: { plays: r.length, correct: c.length, finalLevel: G.level, mode: G.mode, view: G.view,
+                  medianSpotErrorFt: _bpSec(medS), medianTimingErrorMs: (medT === null || medT === undefined) ? null : Math.round(medT),
+                  timingBiasMs: (bias === null || bias === undefined) ? null : Math.round(bias) } });
+    }catch(e){}
+  }
+
+  /* ===== geometry (feet). x: end boards (0) to centre line (100); y: across the ice (0-85) ===== */
+  var RINK = { L: 100, Wd: 85, corner: 28, goalLine: 11, blueLine: 75, crease: 6, dotX: 31, dotDY: 22, circle: 15 };
+  var ZONE = { x0: 16, x1: 72, y0: 9, y1: 76 };
+  var GOALIE = { x: 13.5, y: 42.5 };
+  var SLOW_AFTER_MISSES = 2, MAX_LEVEL = 8;
+
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1, S = 8, OX = 0, OY = 0;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    S = Math.min(W / 104, H / 88);
+    OX = (W - RINK.L * S) / 2; OY = (H - RINK.Wd * S) / 2;
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+  function px(x){ return OX + x * S; } function py(y){ return OY + y * S; }
+  var NET = { x: 11, y: 42.5 };
+  /* ================= FIRST-PERSON VIEW (trial version) =================
+     The scene is still computed in rink feet exactly as in the top-down drill. Only the picture changes:
+     a camera at eye height looks up-ice (toward the net, -x) and every point is projected with simple perspective.
+     Screen left/right: the rink's y axis runs right-to-left (smaller y appears on the RIGHT). */
+  var FP = { fovHalf: 1.3, eye: 5.2, horizon: 0.40 };   // 90 degree field of view, eye height 5.2 ft
+  function fpF(){ return (W / 2) / FP.fovHalf; }
+  function fpProjH(p, cam, h){ var q = fpProj(p, cam); if(!q) return null; return { x: q.x, y: q.y - h * q.s, s: q.s, z: q.z }; }
+  function fpGroundLine(pts, close, stroke, lw, fill){
+    var q = pts.map(function(p){ return fpProj(p, FP.cam); });
+    if(fill){ if(q.every(function(a){ return a; })){ ctx.beginPath(); q.forEach(function(a, i){ if(i) ctx.lineTo(a.x, a.y); else ctx.moveTo(a.x, a.y); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } }
+    if(!stroke) return;
+    ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.beginPath();
+    var pen = false, n = q.length + (close ? 1 : 0);
+    for(var i = 0; i < n; i++){ var a = q[i % q.length]; if(!a){ pen = false; continue; } if(!pen){ ctx.moveTo(a.x, a.y); pen = true; } else ctx.lineTo(a.x, a.y); }
+    ctx.stroke();
+  }
+  function fpCircleGround(cx, cy, r, stroke, lw, fill){ var pts = [], k; for(k = 0; k < 48; k++){ var a = k / 48 * Math.PI * 2; pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }); } fpGroundLine(pts, true, stroke, lw, fill); }
+  function fpCarrierStart(){ return { x: rand(40, 70), y: rand(28, 57) }; }
+  function fpAhead(carrier, inZ){
+    for(var g = 0; g < 60; g++){
+      var a = Math.PI + rand(-0.7, 0.7), d = rand(12, 55), p = { x: carrier.x + Math.cos(a) * d, y: carrier.y + Math.sin(a) * d };
+      if(inZ(p)) return p;
+    }
+    return { x: carrier.x - 25, y: carrier.y };
+  }
+  var FPDX = 10;
+  function fpStart(p){ return { x: Math.min(88, p.x + FPDX), y: p.y + rand(-2, 2) }; }
+
+  function fpProj(p, cam){
+    var yaw = cam.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), dx = cam.x - p.x, dy = p.y - cam.y, z = dx * c + dy * s; if(z < 1.5) return null;
+    var lat = -dx * s + dy * c, F = fpF(); return { x: W / 2 - F * lat / z, y: H * FP.horizon + F * FP.eye / z, s: F / z, z: z };
+  }
+  function fpInView(p, cam, zMin){ var yaw = cam.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), dx = cam.x - p.x, dy = p.y - cam.y, z = dx * c + dy * s, lat = -dx * s + dy * c; return z >= (zMin || 8) && Math.abs(lat) <= z * 0.95 * FP.fovHalf; }
+  function fpOrder(cam, mates){   // indices of mates sorted left to right on screen
+    var yaw = cam.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+    function key(p){ var dx = cam.x - p.x, dy = p.y - cam.y, z = dx * c + dy * s, lat = -dx * s + dy * c; return -lat / Math.max(0.5, z); }
+    var idx = mates.map(function(_, i){ return i; });
+    idx.sort(function(a, b){ return key(mates[a]) - key(mates[b]); });
+    return idx;
+  }
+  function yawToNet(p){ var dx = p.x - NET.x, dy = NET.y - p.y; if(dx < 6) return 0; return clamp(Math.atan2(dy, dx), -1.1, 1.1); }
+  function fpBackdrop(cam){
+    FP.cam = cam;
+    var F = fpF(), hy = H * FP.horizon, yaw = cam.yaw || 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    var g = ctx.createLinearGradient(0, 0, 0, hy); g.addColorStop(0, "#080b10"); g.addColorStop(1, "#202a3a"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    function C3(x, y, h){ var dx = cam.x - x, dy = y - cam.y; return { z: dx * cy + dy * sy, lat: -dx * sy + dy * cy, v: FP.eye - h }; }
+    function clip(pts){
+      var zn = 1.2, out = [], i; for(i = 0; i < pts.length; i++){ var a = pts[i], b = pts[(i + 1) % pts.length], ai = a.z >= zn, bi = b.z >= zn;
+        if(ai) out.push(a); if(ai !== bi){ var t = (zn - a.z) / (b.z - a.z); out.push({ z: zn, lat: a.lat + (b.lat - a.lat) * t, v: a.v + (b.v - a.v) * t }); } } return out;
+    }
+    function quad(vs, fill, stroke, lw){
+      var pts = clip(vs.map(function(q){ return C3(q[0], q[1], q[2]); })); if(pts.length < 3) return;
+      ctx.beginPath(); pts.forEach(function(p, i){ var sx = W / 2 - F * p.lat / p.z, sy2 = hy + F * p.v / p.z; if(i) ctx.lineTo(sx, sy2); else ctx.moveTo(sx, sy2); }); ctx.closePath();
+      if(fill){ ctx.fillStyle = fill; ctx.fill(); } if(stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+    }
+    var ice = ctx.createLinearGradient(0, hy, 0, H); ice.addColorStop(0, "#bcd3e6"); ice.addColorStop(1, "#eef6fc");
+    quad([[0, 0, 0], [100, 0, 0], [100, 85, 0], [0, 85, 0]], ice);
+    // boards and stands: end wall (x = 0) and both side walls (y = 0 and y = 85)
+    quad([[0, 0, 12], [0, 85, 12], [0, 85, 4], [0, 0, 4]], "#2b3547");
+    quad([[0, 0, 4], [0, 85, 4], [0, 85, 0], [0, 0, 0]], "#f2f5f8");
+    quad([[0, 0, 1.6], [0, 85, 1.6], [0, 85, 1.0], [0, 0, 1.0]], "#c8342f");
+    [0, 85].forEach(function(Y){
+      quad([[0, Y, 12], [100, Y, 12], [100, Y, 4], [0, Y, 4]], "#262f40");
+      quad([[0, Y, 4], [100, Y, 4], [100, Y, 0], [0, Y, 0]], "#dde3ea");
+      quad([[0, Y, 1.6], [100, Y, 1.6], [100, Y, 1.0], [0, Y, 1.0]], "#c8342f");
+    });
+    // markings
+    var lw0 = Math.max(1.5, F * 0.08 / Math.max(10, Math.hypot(cam.x - 11, cam.y - 42.5)));
+    fpGroundLine([{ x: RINK.goalLine, y: 0 }, { x: RINK.goalLine, y: 85 }], false, "#d33a3a", lw0);
+    [-1, 1].forEach(function(sg){ var cyy = RINK.Wd / 2 + sg * RINK.dotDY; fpCircleGround(RINK.dotX, cyy, RINK.circle, "#d33a3a", 2); fpCircleGround(RINK.dotX, cyy, 1, "#d33a3a", 1, "#d33a3a"); });
+    var cr = []; for(var k = 0; k <= 16; k++){ var a = -Math.PI / 2 + k / 16 * Math.PI; cr.push({ x: RINK.goalLine + Math.cos(a) * RINK.crease, y: RINK.Wd / 2 + Math.sin(a) * RINK.crease }); }
+    fpGroundLine(cr, true, "#d33a3a", 2, "rgba(80,150,230,.35)");
+    // net
+    quad([[11, 45.5, 4], [7, 45.5, 4], [7, 45.5, 0], [11, 45.5, 0]], "rgba(255,255,255,.12)");
+    quad([[11, 39.5, 4], [7, 39.5, 4], [7, 39.5, 0], [11, 39.5, 0]], "rgba(255,255,255,.12)");
+    quad([[7, 45.5, 4], [7, 39.5, 4], [7, 39.5, 0], [7, 45.5, 0]], "rgba(255,255,255,.18)");
+    quad([[11, 45.5, 4], [11, 39.5, 4], [11, 39.5, 0], [11, 45.5, 0]], "rgba(255,255,255,.10)", "#d33a3a", Math.max(2, lw0 * 1.4));
+  }
+
+  /* A skater seen from behind at ground point p. o: { jersey, trim, helmet, label, face } */
+  function fpFigure(p, cam, o){
+    var q = fpProj(p, cam); if(!q) return null;
+    var s = q.s, x = q.x, y = q.y;
+    ctx.save(); if(o.lean){ ctx.translate(x, y); ctx.transform(1, 0, -o.lean, 1, 0, 0); ctx.translate(-x, -y); }
+    ctx.fillStyle = "rgba(20,30,50,.22)"; ctx.beginPath(); ctx.ellipse(x, y, 1.5 * s, Math.max(2, 1.5 * s * FP.eye / q.z), 0, 0, Math.PI * 2); ctx.fill();
+    // stick
+    ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = Math.max(1.5, 0.28 * s); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x + 1.2 * s, y - 2.6 * s); ctx.lineTo(x + 2.3 * s, y - 0.1 * s); ctx.stroke();
+    // legs and skates
+    ctx.fillStyle = "#18202e"; ctx.fillRect(x - 0.95 * s, y - 2.3 * s, 0.75 * s, 2.2 * s); ctx.fillRect(x + 0.2 * s, y - 2.3 * s, 0.75 * s, 2.2 * s);
+    ctx.fillStyle = "#9aa6b6"; ctx.fillRect(x - 1.05 * s, y - 0.2 * s, 0.95 * s, 0.25 * s); ctx.fillRect(x + 0.1 * s, y - 0.2 * s, 0.95 * s, 0.25 * s);
+    // torso
+    ctx.fillStyle = o.jersey; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x - 1.25 * s, y - 4.75 * s, 2.5 * s, 2.7 * s, 0.5 * s); else ctx.rect(x - 1.25 * s, y - 4.75 * s, 2.5 * s, 2.7 * s); ctx.fill();
+    ctx.fillStyle = o.trim; ctx.fillRect(x - 1.25 * s, y - 3.0 * s, 2.5 * s, 0.35 * s);
+    // arms
+    ctx.fillStyle = o.jersey; ctx.fillRect(x - 1.75 * s, y - 4.5 * s, 0.6 * s, 2.0 * s); ctx.fillRect(x + 1.15 * s, y - 4.5 * s, 0.6 * s, 2.0 * s);
+    // head and helmet
+    ctx.fillStyle = o.helmet; ctx.beginPath(); ctx.arc(x, y - 5.35 * s, 0.7 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(x - 0.2 * s, y - 5.55 * s, 0.2 * s, 0, Math.PI * 2); ctx.fill();
+    if(o.num){ ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.max(8, Math.round(1.3 * s)) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.num, x, y - 3.9 * s); }
+    if(o.label){
+      var r = Math.max(13, 0.95 * s), by = y - 7.0 * s - r * 0.3;
+      ctx.fillStyle = "#101722"; ctx.beginPath(); ctx.arc(x, by, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#f3b62d"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.round(r * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.label, x, by + 1);
+    }
+    ctx.restore();
+    return { x: x, y: y, s: s, z: q.z, box: { x0: x - 2.2 * s, x1: x + 2.6 * s, y0: y - 6.2 * s, y1: y + 0.4 * s } };
+  }
+  function fpRing(p, cam, R, color, lw, alpha){
+    var q = fpProj(p, cam); if(!q) return;
+    var rx = R * q.s, ry = rx * FP.eye / q.z;
+    ctx.save(); ctx.globalAlpha = alpha === undefined ? 1 : alpha; ctx.strokeStyle = color; ctx.lineWidth = lw || 3;
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, rx, Math.max(2, ry), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
+  function fpLane(cam, to, color, dashed, lw){
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw || 4; if(dashed) ctx.setLineDash([14, 10]);
+    ctx.beginPath(); var pen = false;
+    for(var k = 0; k <= 30; k++){ var t = 0.04 + 0.96 * k / 30, p = { x: cam.x + (to.x - cam.x) * t, y: cam.y + (to.y - cam.y) * t }, q = fpProj(p, cam); if(!q) continue; if(!pen){ ctx.moveTo(q.x, q.y); pen = true; } else ctx.lineTo(q.x, q.y); }
+    ctx.stroke(); ctx.restore();
+  }
+  function fpOwnStick(){   // the athlete's own stick and puck at the bottom of the view
+    var x = W * 0.5, y = H * 0.90;
+    ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = 11; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(W * 0.80, H * 1.04); ctx.lineTo(x + 34, y + 2); ctx.stroke();
+    ctx.strokeStyle = "#171717"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x + 34, y + 2); ctx.lineTo(x - 30, y + 6); ctx.stroke();
+    return { x: x, y: y };
+  }
+  function fpPuck(x, y, r){ ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill(); }
+  var FP_TEAM = { jersey: "#2f86ff", trim: "#ffffff", helmet: "#1c4fb0" }, FP_OPP = { jersey: "#ff9f1a", trim: "#7a3d00", helmet: "#8a4a00" }, FP_GOALIE = { jersey: "#c9791a", trim: "#fff", helmet: "#6b3e08" };
+
+  function distToSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function nearestOnSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return { x: a.x + t * dx, y: a.y + t * dy };
+  }
+
+  /* ---- shared first-person helpers ---- */
+  var hitBoxes = [];
+  function worldFrom(C, z, lat){ var c = Math.cos(C.yaw || 0), s = Math.sin(C.yaw || 0); return { x: C.x - (z * c - lat * s), y: C.y + (z * s + lat * c) }; }   // point z ft ahead of the camera and lat ft to its side
+  function fpUnproject(x, y, cam){ var hy = H * FP.horizon; if(y <= hy + 4) return null; var F = fpF(), z = F * FP.eye / (y - hy), lat = (W / 2 - x) * z / F; return worldFrom(cam, z, lat); }   // screen point on the ice -> rink feet
+  function viewPt(C, zmin, zmax, spread){ var z = rand(zmin, zmax), lat = rand(-spread, spread) * z * 0.95 * FP.fovHalf; return worldFrom(C, z, lat); }
+  function latOf(p, cam){ var c = Math.cos(cam.yaw || 0), s = Math.sin(cam.yaw || 0); return -(cam.x - p.x) * s + (p.y - cam.y) * c; }
+  function depthOf(p, cam){ var c = Math.cos(cam.yaw || 0), s = Math.sin(cam.yaw || 0); return (cam.x - p.x) * c + (p.y - cam.y) * s; }
+  function leanOf(p0, p1, cam){ return clamp(-(latOf(p1, cam) - latOf(p0, cam)) / 0.2 * 0.04, -0.4, 0.4); }
+  function fpArrowGround(a, b, color, lw){
+    var l = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, h = 2.2;
+    fpGroundLine([a, b], false, color, lw || 4);
+    fpGroundLine([{ x: b.x - ux * h - uy * h * 0.5, y: b.y - uy * h + ux * h * 0.5 }, b, { x: b.x - ux * h + uy * h * 0.5, y: b.y - uy * h - ux * h * 0.5 }], false, color, lw || 4);
+  }
+  function fpDot(p, cam, r, fill, stroke){ var q = fpProjH(p, cam, 0.5); if(!q) return null; var rr = Math.max(r, q.s * 0.45); ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(q.x, q.y, rr, rr * 0.55, 0, 0, Math.PI * 2); ctx.fill(); if(stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); } return q; }
+  function distToSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function randZone(){ return { x: rand(ZONE.x0, ZONE.x1), y: rand(ZONE.y0, ZONE.y1) }; }
+  function inZone(p){ return p.x >= ZONE.x0 && p.x <= ZONE.x1 && p.y >= ZONE.y0 && p.y <= ZONE.y1; }
+  function farFromAll(p, list, d){ for(var i = 0; i < list.length; i++){ if(dist(p, list[i]) < d) return false; } return true; }
+
+  /* ===== rink drawing ===== */
+  function rinkPath(){
+    var r = RINK.corner, L = RINK.L, Wd = RINK.Wd;
+    ctx.beginPath();
+    ctx.moveTo(px(L), py(0)); ctx.lineTo(px(r), py(0));
+    ctx.arc(px(r), py(r), r * S, -Math.PI / 2, -Math.PI, true);
+    ctx.lineTo(px(0), py(Wd - r));
+    ctx.arc(px(r), py(Wd - r), r * S, Math.PI, Math.PI / 2, true);
+    ctx.lineTo(px(L), py(Wd));
+  }
+  function drawRink(){
+    ctx.save();
+    rinkPath(); ctx.closePath(); ctx.fillStyle = "#e9f3fa"; ctx.fill();
+    ctx.clip();
+    ctx.lineWidth = Math.max(1, 0.5 * S);
+    ctx.strokeStyle = "#d33a3a"; ctx.beginPath(); ctx.moveTo(px(RINK.goalLine), py(0)); ctx.lineTo(px(RINK.goalLine), py(RINK.Wd)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(RINK.L - 0.5), py(0)); ctx.lineTo(px(RINK.L - 0.5), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#2b63c9"; ctx.lineWidth = Math.max(2, 1.2 * S);
+    ctx.beginPath(); ctx.moveTo(px(RINK.blueLine), py(0)); ctx.lineTo(px(RINK.blueLine), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#d33a3a"; ctx.fillStyle = "#d33a3a"; ctx.lineWidth = Math.max(1, 0.35 * S);
+    [-1, 1].forEach(function(s){
+      var cx = RINK.dotX, cy = RINK.Wd / 2 + s * RINK.dotDY;
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), RINK.circle * S, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), 1 * S, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = "#d33a3a";
+    [-1, 1].forEach(function(s){ ctx.beginPath(); ctx.arc(px(RINK.blueLine + 5), py(RINK.Wd / 2 + s * RINK.dotDY), 1 * S, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = "rgba(80,150,230,.35)"; ctx.strokeStyle = "#d33a3a";
+    ctx.beginPath(); ctx.arc(px(RINK.goalLine), py(RINK.Wd / 2), RINK.crease * S, -Math.PI / 2, Math.PI / 2, false); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#cfd6df"; ctx.strokeStyle = "#7d8a9a"; ctx.lineWidth = Math.max(1, 0.4 * S);
+    ctx.fillRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S); ctx.strokeRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S);
+    ctx.restore();
+    ctx.strokeStyle = "#6b7788"; ctx.lineWidth = Math.max(2, 0.8 * S);
+    rinkPath(); ctx.stroke();
+  }
+  /* p is in screen pixels */
+  function player(p, color, label, ring){
+    var r = 2.5 * S;
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.arc(p.x + 0.25 * S, p.y + 0.35 * S, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(1.5, 0.35 * S); ctx.stroke();
+    if(ring){ ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, 0.6 * S); ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.9 * S, 0, Math.PI * 2); ctx.stroke(); }
+    if(label){ ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.round(r * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, p.x, p.y + 1); }
+  }
+  function spx(p){ return { x: px(p.x), y: py(p.y) }; }
+  function puckDot(p){ ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1 * S, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#f3b62d"; ctx.lineWidth = Math.max(1.5, 0.35 * S); ctx.stroke(); }
+  function arrow(a, b, color){
+    var ang = Math.atan2(b.y - a.y, b.x - a.x), h = 1.8 * S;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = Math.max(2, 0.55 * S);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(ang - 0.45) * h, b.y - Math.sin(ang - 0.45) * h); ctx.lineTo(b.x - Math.cos(ang + 0.45) * h, b.y - Math.sin(ang + 0.45) * h); ctx.closePath(); ctx.fill();
+  }
+
+    /* ================= Lead the Target: game ================= */
+  var REACH = 3.6, PASS_V = 45;
+  var LV = [
+    { v: 14, kind: "line",   tolT: 400 },
+    { v: 18, kind: "line",   tolT: 350 },
+    { v: 22, kind: "curve",  tolT: 300 },
+    { v: 26, kind: "curve",  tolT: 300 },
+    { v: 30, kind: "sharp",  tolT: 250, knees: 1 },
+    { v: 34, kind: "sharp",  tolT: 250, knees: 2 },
+    { v: 32, kind: "sharp",  tolT: 250, knees: 1, ring: 0.30 },
+    { v: 36, kind: "sharp",  tolT: 250, knees: 2, ring: 0.40 }
+  ];
+  var G = { phase: "idle", level: 3, consec: 0, round: 0, rounds: 12, mode: "puck", view: "3d", resp: "when", sc: null, t: -1, t0: 0, frozen: null, fb: 0, fbAt: 0, click: null, results: [], correct: null };
+  G.o = { hide: 0, spd: 0, ringBrief: false, tol: 0, see: 0, far: false, cam: 0, ringCurve: false, layer: "off" };
+  window.__lt = { G: G, LV: LV };
+  function effResp(cfg){ return "when"; }
+  function kindOf(cfg){ return cfg.kind === "sharp" ? (G.mode === "across" ? "cut" : "bounce") : cfg.kind; }
+  function leverText(){ var o = G.o, p = []; if(o.hide) p.push("hidden last " + o.hide + " s"); if(o.see) p.push("seen last " + o.see + " s"); if(o.spd) p.push("speed change " + Math.round(o.spd * 100) + "%"); if(o.ringBrief) p.push("ring hidden"); if(o.ringCurve) p.push("curved ring"); if(o.far) p.push("far and small"); if(o.cam) p.push("scanning view"); if(o.layer === "colour") p.push("go/no-go colour"); if(o.layer === "count") p.push("go/no-go turns"); if(o.layer === "which") p.push("which puck"); return p.length ? " · " + p.join(" · ") : ""; }
+  function setupText(lv){ var cfg = LV[lv - 1]; return Math.round(cfg.v * 1) + " ft/s · " + ({ line: "straight", curve: "curved", bounce: "bounces off the boards", cut: cfg.knees > 1 ? "deflects twice" : "deflects once" }[kindOf(cfg)]) + " · allowed ±" + (G.o.tol || cfg.tolT) + " ms" + (cfg.ring ? " · moving ring" : "") + leverText(); }
+  function inV(p, C, wallOK){ var z = depthOf(p, C), lat = latOf(p, C); return z >= 6 && Math.abs(lat) <= z * (G.mode === "across" ? 1.5 : (wallOK ? 1.15 : 1)) && p.x >= 14 && p.y >= (wallOK ? 1 : 3) && p.y <= (wallOK ? 84 : 82); }
+  function buildCum(pts){ var c = [0], i; for(i = 1; i < pts.length; i++) c.push(c[i - 1] + dist(pts[i], pts[i - 1])); return c; }
+  function arcAt(sc, t){ t = clamp(t, 0, sc.T); return sc.v0 * t + 0.5 * sc.a * t * t; }
+  function pathPoint(sc, s){
+    var P = sc.pts, c = sc.cum; if(s <= 0) return P[0]; if(s >= sc.L) return P[P.length - 1];
+    var i = 1; while(i < c.length - 1 && c[i] < s) i++;
+    var f = (s - c[i - 1]) / ((c[i] - c[i - 1]) || 1); return { x: P[i - 1].x + (P[i].x - P[i - 1].x) * f, y: P[i - 1].y + (P[i].y - P[i - 1].y) * f };
+  }
+  function posAt(sc, t){ return pathPoint(sc, arcAt(sc, t)); }
+  function ringAt(sc, t){ if(!sc.ring) return sc.E; var f = clamp(t / sc.T, 0, 1); if(sc.ringCtrl){ var g = 1 - f; return { x: g * g * sc.ring.x + 2 * g * f * sc.ringCtrl.x + f * f * sc.E.x, y: g * g * sc.ring.y + 2 * g * f * sc.ringCtrl.y + f * f * sc.E.y }; } return { x: sc.ring.x + (sc.E.x - sc.ring.x) * f, y: sc.ring.y + (sc.E.y - sc.ring.y) * f }; }
+  function decAt(sc, t){
+    var d = sc.dec, s = clamp(d.v * t, 0, d.len), a = dist(d.S, d.E);
+    if(s <= a){ var f = s / a; return { x: d.S.x + (d.E.x - d.S.x) * f, y: d.S.y + (d.E.y - d.S.y) * f }; }
+    var g = (s - a) / (d.len - a); return { x: d.E.x + (d.Ed.x - d.E.x) * g, y: d.E.y + (d.Ed.y - d.E.y) * g };
+  }
+  function perp(a, b){ var dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: -dy / l, y: dx / l }; }
+
+  function tryScene(cfg, relax){
+    var mode = G.mode, resp = effResp(cfg), kmul = 1, kind = kindOf(cfg), side = 0, i;
+    var layer = G.o.layer, defl = null, cueN = null, knees = cfg.knees || 1;
+    if(layer === "count"){
+      defl = Math.floor(Math.random() * (mode === "across" ? 3 : 2));
+      kind = defl === 0 ? (Math.random() < 0.5 ? "line" : "curve") : (mode === "across" ? "cut" : "bounce"); knees = defl;
+      var pool = mode === "across" ? [0, 1, 2] : [0, 1]; cueN = Math.random() < 0.5 ? defl : pool.filter(function(x){ return x !== defl; })[Math.floor(Math.random() * (pool.length - 1))];
+    }
+    var C = { x: mode === "across" ? (G.o.far ? rand(52, 62) : rand(44, 58)) : (G.o.far ? rand(63, 70) : rand(58, 68)), y: rand(34, 51) };
+    if(kind === "bounce"){ side = Math.random() < 0.5 ? -1 : 1; C.y = side < 0 ? rand(14, 22) : rand(63, 71); }
+    C.yaw = yawToNet(C);
+    var zmax = Math.min(50, C.x - 17); if(zmax < (mode === "across" ? 28 : 36)) return null;
+    var S, E, sgn = Math.random() < 0.5 ? -1 : 1;
+    if(mode === "puck"){
+      E = worldFrom(C, G.o.far ? rand(15, 22) : rand(9, 15), rand(-9, 9));
+      S = worldFrom(C, G.o.far ? rand(Math.max(34, zmax - 5), zmax) : rand(34, zmax), kind === "bounce" ? side * rand(8, 26) : sgn * rand(0, 26));
+    } else {
+      var zs = G.o.far ? rand(20, 28) : (Math.random() < 0.5 ? rand(6.5, 11) : rand(11, 22)), ze = rand(Math.min(zs + 9, zmax - 3), zmax);
+      S = worldFrom(C, zs, sgn * rand(4, Math.min(34, 1.4 * zs)));
+      E = worldFrom(C, ze, (Math.random() < 0.7 ? -sgn : sgn) * rand(2, Math.min(28, 1.3 * ze)));
+    }
+    var pts, n, pp = perp(S, E), off;
+    if(kind === "line"){ pts = [S, E]; }
+    else if(kind === "curve"){
+      off = (Math.random() < 0.5 ? -1 : 1) * rand(8, 14);
+      var M = { x: (S.x + E.x) / 2 + pp.x * off * 2, y: (S.y + E.y) / 2 + pp.y * off * 2 };
+      pts = []; for(i = 0; i <= 40; i++){ var u = i / 40; pts.push({ x: (1 - u) * (1 - u) * S.x + 2 * (1 - u) * u * M.x + u * u * E.x, y: (1 - u) * (1 - u) * S.y + 2 * (1 - u) * u * M.y + u * u * E.y }); }
+    } else if(kind === "bounce"){
+      var wy = side < 0 ? 1.5 : 83.5, Ep = { x: E.x, y: 2 * wy - E.y }, tt = (wy - S.y) / (Ep.y - S.y);
+      if(!(tt > 0.05 && tt < 0.95)) return null;
+      pts = [S, { x: S.x + (Ep.x - S.x) * tt, y: wy }, E];
+    } else {
+      pts = [S]; var sg = Math.random() < 0.5 ? -1 : 1;
+      for(n = 1; n <= knees; n++){ var f = n / (cfg.knees + 1); off = sg * rand(9, 14); pts.push({ x: S.x + (E.x - S.x) * f + pp.x * off, y: S.y + (E.y - S.y) * f + pp.y * off }); sg = -sg; }
+      pts.push(E);
+    }
+    var cum = buildCum(pts), L = cum[cum.length - 1];
+    if(L < (relax ? 18 : 25) || L > 90) return null;
+    var v0 = cfg.v * kmul, v1 = v0 * (G.o.spd ? (1 + (Math.random() < 0.5 ? -1 : 1) * G.o.spd) : 1);
+    var T = 2 * L / (v0 + v1), a = (v1 * v1 - v0 * v0) / (2 * L);
+    if(T < (relax ? 0.8 : 1.0) || T > (relax ? 6 : 4.5)) return null;
+    var sc = { C: C, S: S, E: E, pts: pts, cum: cum, L: L, T: T, v0: v0, v1: v1, a: a, cfg: cfg, resp: resp, mode: "puck", variant: mode, kind: kind, dec: null, level: G.level };
+    for(i = 0; i <= 30; i++){ if(!inV(pathPoint(sc, L * i / 30), C, kind === "bounce")) return null; }
+    sc.H = 0; sc.tV = Infinity; sc.tA = 0; sc.tolT = G.o.tol || cfg.tolT; sc.ringHide = G.o.ringBrief ? 1.0 : 0;
+    if(G.o.see) sc.tA = Math.max(0, T - G.o.see);
+    if(G.o.hide) sc.tV = Math.max(0.6, T - G.o.hide);
+    if(isFinite(sc.tV) && sc.tV < sc.tA + 0.5) sc.tV = Math.min(T - 0.1, sc.tA + 0.5);
+    if(cfg.ring){
+      var spd = cfg.ring * L / T, lE = latOf(E, C), sgR = Math.abs(lE) < 1 ? (Math.random() < 0.5 ? -1 : 1) : (lE > 0 ? 1 : -1);
+      var o0 = worldFrom(C, 0, 0), dd = worldFrom(C, rand(-0.4, 0.4), sgR), ddx = dd.x - o0.x, ddy = dd.y - o0.y, ddl = Math.hypot(ddx, ddy) || 1;
+      var R0 = { x: E.x - ddx / ddl * spd * T, y: E.y - ddy / ddl * spd * T };
+      if(!inV(R0, C, false)) return null;
+      sc.ring = R0;
+      if(G.o.ringCurve){
+        var rp = perp(R0, E), ro = (Math.random() < 0.5 ? -1 : 1) * rand(7, 12);
+        sc.ringCtrl = { x: (R0.x + E.x) / 2 + rp.x * ro * 2, y: (R0.y + E.y) / 2 + rp.y * ro * 2 };
+        for(i = 0; i <= 10; i++){ if(!inV(ringAt(sc, T * i / 10), C, false)) return null; }
+      }
+    }
+    sc.layer = layer; sc.nogo = false; sc.cueN = cueN; sc.defl = defl; sc.tcol = null;
+    if(layer === "colour") sc.nogo = Math.random() < 0.3;
+    if(layer === "count") sc.nogo = defl !== cueN;
+    if(layer === "which"){
+      var S2 = worldFrom(C, rand(zmax * 0.6, zmax), (Math.random() < 0.5 ? -1 : 1) * rand(8, 26)), dl = (Math.random() < 0.7 ? -1 : 1) * rand(0.6, 1.0);
+      var Td = T + dl, dd2 = dist(S2, E); if(Td < 0.8 || dd2 < 12) return null;
+      var v2 = dd2 / Td; if(v2 < 6 || v2 > 45) return null;
+      var ux = (E.x - S2.x) / dd2, uy = (E.y - S2.y) / dd2, Ed = { x: E.x + ux * 9, y: E.y + uy * 9 };
+      sc.dec = { S: S2, E: E, Ed: Ed, v: v2, len: dd2 + 9 };
+      for(i = 0; i <= 12; i++){ if(!inV(decAt(sc, (Td + 9 / v2) * i / 12), C, false)) return null; }
+      var blue = Math.random() < 0.5; sc.tcol = blue ? "#2f86ff" : "#ff9f1a"; sc.dcol = blue ? "#ff9f1a" : "#2f86ff"; sc.tname = blue ? "BLUE" : "ORANGE";
+    }
+    return sc;
+  }
+  function makeScene(level){
+    var l, k, sc;   // if a hard combination cannot be built after many tries, fall back to an easier level instead of stopping
+    for(l = level; l >= 1; l--){
+      for(k = 0; k < 400; k++){ sc = tryScene(LV[l - 1], k > 200); if(sc){ sc.level = l; return sc; } }
+    }
+    return null;
+  }
+
+  window.__lt.makeScene = makeScene; window.__lt.posAt = posAt; window.__lt.decAt = decAt;
+
+  function tNow(){ return G.frozen !== null ? G.frozen : (performance.now() - G.t0) / 1000; }
+  function setHud(){
+    var idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = idle ? "–" : G.round + " / " + G.rounds;
+    $("hLevel").innerHTML = idle ? "–" : G.level + " <small>· " + G.consec + "/" + SLOW_AFTER_MISSES + " misses</small>";
+    $("hSetup").textContent = idle ? "–" : setupText(G.level);
+    var t = G.phase === "feedback" ? "result" : "–";
+    if(G.phase === "play"){ t = G.t < 0 ? "ready" : "watch"; }
+    $("hTime").textContent = t;
+  }
+  var msgAction = null;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var b = $("msgBtn");
+    if(btnText){ b.hidden = false; b.textContent = btnText; msgAction = action; setTimeout(function(){ b.focus(); }, 0); } else { b.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(performance.now() - G.fbAt < 450) return; if(msgAction) msgAction(); });
+
+  function fillLevels(){
+    var s = $("optLevel"), keep = s.value || "3", i, o; s.innerHTML = "";
+    for(i = 1; i <= MAX_LEVEL; i++){ o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + (i === 1 ? " (easiest)" : i === MAX_LEVEL ? " (hardest)" : ""); s.appendChild(o); }
+    s.value = keep;
+  }
+  function playHint(sc){
+    var base = "Press SPACE (or click) the instant it reaches the gold ring.";
+    if(sc.layer === "colour") return "Watch the puck. " + base + "\nPress ONLY for the BLACK puck. If the puck is RED, do nothing.";
+    if(sc.layer === "count") return "Watch the puck. " + base + "\nPress ONLY if the puck changes direction " + sc.cueN + (sc.cueN === 1 ? " time" : " times") + " (sharp turns or bounces; smooth curves do not count).";
+    if(sc.layer === "which") return "Track the " + sc.tname + " puck only. " + base + "\nIgnore the other puck.";
+    return "Watch the puck. " + base;
+  }
+  function startGame(){
+    G.mode = $("optMode").value; FP.fovHalf = G.mode === "across" ? 1.8 : 1.3; FP.eye = G.mode === "across" ? 8 : 5.2; FP.horizon = G.mode === "across" ? 0.30 : 0.40; G.level = parseInt($("optLevel").value, 10); G.consec = 0; G.round = 0;
+    G.rounds = parseInt($("optRounds").value, 10);
+    G.o = { hide: +$("optHide").value, spd: +$("optSpd").value, ringBrief: $("optRing").value === "brief", tol: $("optTol").value === "auto" ? 0 : +$("optTol").value,
+            see: +$("optSee").value, far: $("optFar").value === "far", cam: +$("optCam").value, ringCurve: $("optRingPath").value === "curved", layer: $("optGo").value };
+    G.results = []; $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    if(G.round >= G.rounds){ showSummary(); return; }
+    G.round++; G.level = G.level;
+    var sc = makeScene(G.level);
+    if(!sc){ setMsg("Could not build a play for this level. Press Quit and try again.", "bad", null); G.phase = "idle"; return; }
+    G.sc = sc; G.click = null; G.correct = null; G.fb = 0; G.frozen = null;
+    G.t0 = performance.now() + 800; G.t = -0.8; G.phase = "play";
+    setMsg(playHint(sc), "", null); setHud();
+  }
+  function ladderStep(ok){
+    var before = G.level;
+    if(ok){ G.consec = 0; G.level = Math.min(MAX_LEVEL, G.level + 1); return G.level > before ? "up" : "top"; }
+    G.consec++;
+    if(G.consec >= SLOW_AFTER_MISSES){ G.level = Math.max(1, G.level - 1); G.consec = 0; return G.level < before ? "down" : "floor"; }
+    return "same";
+  }
+  function finalize(ok, r){
+    var sc = G.sc, lvPlayed = sc.level, dir = ladderStep(ok);
+    G.correct = ok; G.phase = "feedback"; G.fb = 0; G.fbAt = performance.now();
+    G.results.push({ idx: G.round, level: lvPlayed, resp: sc.resp, kind: sc.kind, v: sc.v0, nogo: !!sc.nogo, layer: sc.layer, correct: ok, errS: r.errS === undefined ? null : r.errS, errT: r.errT === undefined ? null : r.errT, timedOut: !!r.timedOut });
+    var lines = [r.timedOut ? "No response in time." : (ok ? "Correct." : "Not quite.")];
+    if(sc.nogo){
+      lines = [ok ? "Correct: you held back." : "That was a no-go. You should not have pressed."];
+      if(sc.layer === "colour") lines.push("The puck was RED.");
+      if(sc.layer === "count") lines.push("The puck changed direction " + sc.defl + (sc.defl === 1 ? " time" : " times") + ", the rule said " + sc.cueN + ".");
+    } else if(sc.layer === "count") lines.push("The puck changed direction " + sc.defl + (sc.defl === 1 ? " time" : " times") + ", matching the rule.");
+    if(r.errS !== undefined && r.errS !== null){
+      if(sc.resp === "pass") lines.push(ok ? "Your pass met your teammate (" + r.errS.toFixed(1) + " ft from him, reach " + REACH + " ft)." : "Your pass arrived " + r.errS.toFixed(1) + " ft from your teammate (he must be within " + REACH + " ft).");
+      else lines.push("Spot: " + r.errS.toFixed(1) + " ft from where it stopped (allowed " + sc.cfg.tolS + " ft).");
+    }
+    if(r.errT !== undefined && r.errT !== null){ var ms = Math.round(Math.abs(r.errT)); lines.push("Timing: " + (ms < 10 ? "on time" : ms + " ms " + (r.errT < 0 ? "early" : "late")) + " (allowed ±" + sc.tolT + " ms)."); }
+    if(ok) lines.push(dir === "up" ? "Next play is harder (level " + G.level + ")." : "Already at the top level.");
+    else if(dir === "same") lines.push("Same level next. One more miss in a row makes it easier.");
+    else if(dir === "down") lines.push("Two misses in a row, so the next play is easier (level " + G.level + ").");
+    else lines.push("Already at the easiest level.");
+    setMsg(lines.join("\n"), ok ? "good" : "bad", G.round >= G.rounds ? "See results" : "Next play", nextRound);
+    setHud();
+  }
+  /* a response at world point w (null for time-only responses) at round-clock time tc (seconds) */
+  function respond(w, tc){
+    var sc = G.sc; if(G.phase !== "play" || !sc || tc < 0.3) return false;
+    var resp = sc.resp, cfg = sc.cfg;
+    if(sc.nogo){ G.click = { w: null, t: tc }; finalize(false, { falsePress: true }); return true; }
+    if(resp !== "when" && !w) return false;
+    if(resp === "where" && tc < sc.tV) return false;
+    var r = {}, ok;
+    if(resp === "when"){ r.errT = (tc - sc.T) * 1000; ok = Math.abs(r.errT) <= sc.tolT; }
+    else if(resp === "where"){ r.errS = dist(w, sc.E); ok = r.errS <= cfg.tolS; }
+    else if(resp === "both"){ r.errS = dist(w, sc.E); r.errT = (tc - sc.T) * 1000; ok = r.errS <= cfg.tolS && Math.abs(r.errT) <= cfg.tolT; }
+    else { var d = dist(sc.C, w), ta = tc + d / PASS_V; r.errS = dist(posAt(sc, Math.min(ta, sc.T)), w); sc.ta = ta; ok = r.errS <= REACH; }
+    G.click = { w: w, t: tc };
+    finalize(ok, r); return true;
+  }
+  window.__lt.respond = respond; window.__lt.freeze = function(t){ G.frozen = t; };
+
+  /* ===== summary ===== */
+  function median(a){ if(!a.length) return null; var s = a.slice().sort(function(x, y){ return x - y; }), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results, n = res.length, right = res.filter(function(r){ return r.correct; });
+    var eS = res.filter(function(r){ return r.errS !== null; }).map(function(r){ return r.errS; });
+    var eT = res.filter(function(r){ return r.errT !== null; }).map(function(r){ return r.errT; });
+    var medS = median(eS), medT = median(eT.map(Math.abs)), bias = eT.length ? mean(eT) : null;
+    var maxLv = Math.max.apply(null, res.map(function(r){ return r.level; }).concat([1]));
+    var RL = { where: "where", when: "when", both: "where + when", pass: "pass" }, KL = { line: "straight", curve: "curved", bounce: "bounce", cut: "cuts" };
+    var rows = res.map(function(r){
+      return "<tr><td>" + r.idx + "</td><td>" + r.level + "</td><td>" + KL[r.kind] + ", " + Math.round(r.v) + " ft/s</td><td>" + (r.errT === null ? "<span class='na'>–</span>" : (r.errT < 0 ? "−" : "+") + Math.abs(Math.round(r.errT)) + " ms") + "</td><td><span class='" + (r.correct ? "ok" : "no") + "'>" + (r.correct ? "correct" : (r.timedOut ? "no response" : "miss")) + "</span></td></tr>";
+    }).join("");
+    var biasTxt = bias === null ? "–" : (Math.abs(bias) < 15 ? "about on time" : Math.round(Math.abs(bias)) + " ms " + (bias < 0 ? "early" : "late") + " on average");
+    $("endCard").innerHTML =
+      "<h2>All done</h2><div class='box'>" +
+        "<div class='kv'><span>Correct</span><span>" + right.length + " of " + n + " (" + Math.round(right.length / Math.max(1, n) * 100) + "%)</span></div>" +
+        "<div class='kv'><span>Typical timing error (median)</span><span>" + (medT === null ? "–" : Math.round(medT) + " ms") + "</span></div>" +
+        "<div class='kv'><span>Timing tendency</span><span>" + biasTxt + "</span></div>" +
+        "<div class='kv'><span>Highest level played</span><span>" + maxLv + "</span></div>" +
+        "<div class='kv'><span>Final level</span><span>" + G.level + "</span></div></div>" +
+      "<p class='small'>Plays are random and the level changes between rounds, so treat these numbers as a rough trend, not a precise measurement.</p>" +
+      "<h3>Round by round</h3>" +
+      "<table><thead><tr><th>#</th><th>Level</th><th>Play</th><th>Timing (− early, + late)</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(medS, medT, bias); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = ["Lead the Target (" + G.mode + ")", "Correct: " + right.length + "/" + n, "Median timing error: " + (medT === null ? "-" : Math.round(medT) + " ms"), "Final level: " + G.level];
+      res.forEach(function(r){ lines.push("Round " + r.idx + " L" + r.level + " " + RL[r.resp] + "/" + KL[r.kind] + ": " + (r.correct ? "correct" : "miss") + (r.errT === null ? "" : ", " + Math.round(r.errT) + " ms")); });
+      var b = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")).then(function(){ b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy results"; }, 1400); }, function(){}); }catch(e){}
+    });
+  }
+  function showStart(){
+    G.phase = "idle"; G.sc = null; FP.fovHalf = 1.3; FP.eye = 5.2; FP.horizon = 0.40; setMsg(null); setHud();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= drawing ================= */
+  function replayTime(sc){
+    return sc.T;   // feedback is a still frame at the moment the puck reaches the target: no second flight
+  }
+
+  function heading(sc, t, which){ var a = which ? decAt(sc, t) : posAt(sc, t), b = which ? decAt(sc, t + 0.05) : posAt(sc, t + 0.05); return { a: a, b: b }; }
+  function passPuck(sc, vt){
+    if(sc.resp !== "pass" || !G.click || !G.click.w || vt < G.click.t) return null;
+    var d = dist(sc.C, G.click.w), f = Math.min(1, (vt - G.click.t) / (d / PASS_V));
+    return { x: sc.C.x + (G.click.w.x - sc.C.x) * f, y: sc.C.y + (G.click.w.y - sc.C.y) * f };
+  }
+  function draw3d(sc, vt, fb){
+    var cam = sc.C; if(G.o.cam){ cam = { x: sc.C.x, y: sc.C.y, yaw: sc.C.yaw + G.o.cam * Math.sin(vt * 2 * Math.PI / 5) }; } fpBackdrop(cam);
+    var vis = fb || (vt >= sc.tA && vt < sc.tV), P = posAt(sc, vt), cfg = sc.cfg, i;
+    if(fb){
+      ctx.save(); ctx.setLineDash([10, 8]); fpGroundLine(sc.pts, false, "rgba(243,182,45,.95)", 3); if(sc.ring){ var rpts = []; for(var q = 0; q <= 16; q++) rpts.push(ringAt(sc, sc.T * q / 16)); fpGroundLine(rpts, false, "rgba(120,90,10,.8)", 3); } ctx.restore();
+      if(sc.resp !== "when" && sc.resp !== "pass"){ fpCircleGround(sc.E.x, sc.E.y, cfg.tolS, "rgba(70,195,123,.95)", 3, "rgba(70,195,123,.18)"); }
+      if(sc.resp === "pass" && G.click && G.click.w){ fpGroundLine([sc.C, G.click.w], false, "rgba(255,255,255,.55)", 2); }
+    }
+    if(sc.resp === "when" && (fb || !sc.ringHide || vt < sc.ringHide)){ var rp = ringAt(sc, vt), rR = G.o.far ? 2.4 : 3.2; fpRing(rp, cam, rR, "#f3b62d", 5); fpRing(rp, cam, rR * 0.45, "#f3b62d", 3, 0.7); }
+    if(cfg.trail && vis && vt > 0){ for(i = 1; i <= 7; i++){ var tp = posAt(sc, vt - i * 0.07); ctx.globalAlpha = 0.5 - i * 0.065; fpDot(tp, cam, 4, sc.mode === "puck" ? "#111" : "#6aa8ff", null); } ctx.globalAlpha = 1; }
+    if(G.click && G.click.w && fb && sc.resp !== "when"){ fpRing(G.click.w, cam, 1.0, G.correct ? "#46c37b" : "#e8604c", 5); fpDot(G.click.w, cam, 5, G.correct ? "#46c37b" : "#e8604c", null); }
+    var ents = [{ p: GOALIE, f: function(){ fpFigure(GOALIE, cam, FP_GOALIE); } }];
+    function addMover(p, tagged, which){
+      var h = heading(sc, vt, which), tagged2 = !which;
+      if(sc.mode === "puck") ents.push({ p: p, f: function(){ if(tagged) fpRing(p, cam, G.o.far ? 1.8 : 2.4, "#f3b62d", 4); fpDot(p, cam, G.o.far ? 5 : 9, sc.layer === "which" ? (tagged2 ? sc.tcol : sc.dcol) : (sc.nogo && sc.layer === "colour" ? "#e63946" : "#0b0b0b"), sc.layer === "which" ? "#ffffff" : "#ffd25a"); } });
+      else ents.push({ p: p, f: function(){ if(tagged) fpRing(p, cam, 3.0, "#f3b62d", 5); fpFigure(p, cam, Object.assign({ lean: clamp(leanOf(h.a, h.b, cam) * 8, -0.35, 0.35) }, FP_TEAM)); } });
+    }
+    if(sc.dec) addMover(decAt(sc, vt), false, true);
+    if(vis) addMover(P, sc.resp !== "when", false);
+    var pk = passPuck(sc, vt); if(pk) ents.push({ p: pk, f: function(){ fpDot(pk, cam, 7, "#0b0b0b", "#fff"); } });
+    ents.sort(function(a, b){ return depthOf(b.p, cam) - depthOf(a.p, cam); });
+    ents.forEach(function(e){ e.f(); });
+    var hand = fpOwnStick(); if(sc.mode === "teammate" && !pk && !(fb && sc.resp === "pass")) fpPuck(hand.x, hand.y, 15);
+  }
+  function drawOver(sc, vt, fb){
+    drawRink();
+    var cfg = sc.cfg, vis = fb || vt < sc.tV, P = posAt(sc, vt), i;
+    function sp(p){ return { x: px(p.x), y: py(p.y) }; }
+    function poly(pts, color, lw, dash){ ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; if(dash) ctx.setLineDash(dash); ctx.beginPath(); pts.forEach(function(p, k){ var q = sp(p); if(k) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.restore(); }
+    function ring(p, r, color, lw, fill){ var q = sp(p); ctx.save(); ctx.beginPath(); ctx.arc(q.x, q.y, r * S, 0, Math.PI * 2); if(fill){ ctx.fillStyle = fill; ctx.fill(); } ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke(); ctx.restore(); }
+    if(fb){
+      poly(sc.pts, "rgba(243,182,45,.95)", Math.max(2, 0.5 * S), [9, 7]);
+      if(sc.resp !== "when" && sc.resp !== "pass") ring(sc.E, cfg.tolS, "rgba(70,195,123,.95)", Math.max(2, 0.45 * S), "rgba(70,195,123,.2)");
+      if(sc.resp === "pass" && G.click && G.click.w) poly([sc.C, G.click.w], "rgba(30,40,60,.45)", 2, null);
+    }
+    if(sc.resp === "when"){ var rq = ringAt(sc, vt); ring(rq, 3.2, "#d99a10", Math.max(3, 0.7 * S)); ring(rq, 1.4, "#d99a10", 2); }
+    if(cfg.trail && vis && vt > 0){ for(i = 1; i <= 7; i++){ var tp = sp(posAt(sc, vt - i * 0.07)); ctx.globalAlpha = 0.5 - i * 0.065; ctx.fillStyle = sc.mode === "puck" ? "#111" : "#2f86ff"; ctx.beginPath(); ctx.arc(tp.x, tp.y, (sc.mode === "puck" ? 0.9 : 1.8) * S, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+    var g = sp(GOALIE); player(g, "#c9791a", "G");
+    player(sp(sc.C), "#1c4fb0", "");
+    var fx = sp({ x: sc.C.x - Math.cos(sc.C.yaw) * 5, y: sc.C.y + Math.sin(sc.C.yaw) * 5 }); arrow(sp(sc.C), fx, "rgba(28,79,176,.6)");
+    function mover(p, tagged){ var q = sp(p); if(sc.mode === "puck"){ puckDot(q); if(tagged){ ctx.strokeStyle = "#f3b62d"; ctx.lineWidth = Math.max(2, 0.5 * S); ctx.beginPath(); ctx.arc(q.x, q.y, 2.6 * S, 0, Math.PI * 2); ctx.stroke(); } } else player(q, "#2f86ff", "", tagged ? "#f3b62d" : null); }
+    if(sc.dec) mover(decAt(sc, vt), false);
+    if(vis) mover(P, sc.resp !== "when");
+    if(G.click && G.click.w && fb && sc.resp !== "when"){ ring(G.click.w, 1.0, G.correct ? "#46c37b" : "#e8604c", Math.max(3, 0.7 * S), G.correct ? "#46c37b" : "#e8604c"); }
+    var pk = passPuck(sc, vt); if(pk) puckDot(sp(pk));
+  }
+  function update(dt){
+    if(G.phase === "play"){
+      G.t = tNow();
+      var sc = G.sc, dl = sc.resp === "where" ? sc.T + 2.5 : (sc.resp === "pass" ? sc.T + 1.5 : sc.T + 1.2);
+      if(G.t > dl){ if(sc.nogo){ finalize(true, { held: true }); } else finalize(false, { timedOut: true }); }
+      else setHud();
+    } else if(G.phase === "feedback"){ G.fb += dt; }
+  }
+  function draw(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    var sc = G.sc;
+    if(sc){
+      var fb = G.phase === "feedback", vt = fb ? replayTime(sc) : Math.max(0, G.t);
+      if(G.view === "3d") draw3d(sc, vt, fb); else drawOver(sc, vt, fb);
+    } else { var ic = { x: 64, y: 42.5, yaw: yawToNet({ x: 64, y: 42.5 }) }; fpBackdrop(ic); fpFigure(GOALIE, ic, FP_GOALIE); fpOwnStick(); }
+    canvas.style.cursor = (G.phase === "play" && G.sc && G.sc.resp !== "when") ? "crosshair" : "default";
+  }
+  window.__lt.scr = function(p){ var rc = canvas.getBoundingClientRect(); if(G.view === "3d"){ var q = fpProj(p, G.sc.C); return q ? { x: rc.left + q.x, y: rc.top + q.y } : null; } return { x: rc.left + px(p.x), y: rc.top + py(p.y) }; };
+  var last = performance.now();
+  function loop(ts){ var dt = Math.min(0.05, (ts - last) / 1000); last = ts; update(dt); draw(); requestAnimationFrame(loop); }
+  function evTime(ev){ var n = performance.now(); return (Math.abs(ev.timeStamp - n) < 250 ? ev.timeStamp : n); }
+  function worldFromClick(ev){
+    var rc = canvas.getBoundingClientRect(), x = ev.clientX - rc.left, y = ev.clientY - rc.top;
+    if(G.view === "3d") return fpUnproject(x, y, G.sc.C);
+    var w = { x: (x - OX) / S, y: (y - OY) / S }; if(w.x < 0 || w.x > RINK.L || w.y < 0 || w.y > RINK.Wd) return null; return w;
+  }
+  canvas.addEventListener("pointerdown", function(ev){
+    if(G.phase !== "play" || !G.sc) return;
+    respond(G.sc.resp === "when" ? null : worldFromClick(ev), (evTime(ev) - G.t0) / 1000);
+  });
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "play" && G.sc && (ev.key === " " || ev.code === "Space")){
+      ev.preventDefault();
+      if(G.sc.resp === "when" && !ev.repeat) respond(null, (evTime(ev) - G.t0) / 1000);
+    }
+  });
+  document.addEventListener("keyup", function(ev){ if((ev.key === " ") && performance.now() - G.fbAt < 450) ev.preventDefault(); });
+
+  $("optLevel").innerHTML = "<option value='3'>3</option>"; fillLevels(); $("optLevel").value = 1;
+  $("optMode").addEventListener("change", function(){ G.mode = $("optMode").value; fillLevels(); });
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){ if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen(); });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setHud();
+  requestAnimationFrame(loop);
+})();
+
+</script>
+</body>
+</html>

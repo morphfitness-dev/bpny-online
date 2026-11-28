@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>BPNY Admin</title>
+<style>
+  :root{ --bg:#0c0e13; --panel:#141821; --panel2:#1b2029; --line:#262c38; --text:#e9ecf1; --dim:#9aa3b2; --gold:#f3b62d; --good:#3ecf8e; --bad:#e8604c; --blue:#4a90ff; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:15px; }
+  .wrap{ max-width:1250px; margin:0 auto; padding:16px 20px 60px; }
+  h1{ font-size:21px; margin:0; } h2{ font-size:18px; margin:18px 0 8px; } h3{ font-size:15px; margin:14px 0 6px; }
+  .dim{ color:var(--dim); } .small{ font-size:13px; }
+  .top{ display:flex; gap:14px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px; }
+  .top .grow{ flex:1; }
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tab{ background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:9px; padding:8px 14px; cursor:pointer; font-size:15px; }
+  .tab.on{ color:#151515; background:var(--gold); border-color:var(--gold); font-weight:700; }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:14px; }
+  .btn{ background:var(--gold); color:#151515; border:0; border-radius:9px; padding:9px 16px; font-size:15px; font-weight:700; cursor:pointer; }
+  .btn.ghost{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:600; }
+  .btn.sm{ padding:5px 10px; font-size:13px; } .btn.bad{ background:var(--bad); color:#fff; }
+  .btn[disabled]{ opacity:.5; cursor:default; }
+  .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.day:focus-visible{ outline:2px solid var(--blue); outline-offset:1px; }
+  input[type=text],input[type=email],input[type=password],input[type=date],select,textarea{ background:#0f1218; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:15px; width:100%; font-family:inherit; }
+  label{ display:block; color:var(--dim); font-size:13px; margin:0 0 3px; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 14px; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  table{ width:100%; border-collapse:collapse; } th,td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; } th{ color:var(--dim); font-weight:600; font-size:13px; position:sticky; top:0; background:var(--panel); }
+  .scroll{ overflow-x:auto; }
+  .tag{ display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
+  .tag.ok{ color:var(--good); border-color:var(--good); } .tag.no{ color:var(--bad); border-color:var(--bad); } .tag.warn{ color:var(--gold); border-color:var(--gold); }
+  .login{ max-width:420px; margin:10vh auto 0; }
+  .err{ color:var(--bad); min-height:20px; margin-top:8px; }
+  .modalbg{ position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; overflow:auto; }
+  .modal{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px; width:100%; max-width:560px; max-height:94vh; overflow:auto; }
+  .bigcode{ font-size:36px; letter-spacing:.12em; text-align:center; font-weight:800; background:#0f1218; border:2px dashed var(--gold); border-radius:12px; padding:16px; margin:12px 0; user-select:all; }
+  .step{ background:var(--panel2); border-radius:9px; padding:8px 10px; margin-bottom:6px; }
+  .step summary{ cursor:pointer; } .step .opts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px 12px; margin-top:8px; }
+  .chk{ display:flex; align-items:center; gap:8px; margin:0; color:var(--text); font-size:15px; } .chk input{ width:auto; }
+  .toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--good); border-radius:10px; padding:10px 16px; z-index:60; }
+  .toast.bad{ border-color:var(--bad); }
+  svg text{ fill:var(--dim); font-size:11px; }
+  [hidden]{ display:none !important; }
+  /* calendar + workout cards */
+  .layout{ display:grid; grid-template-columns:260px 1fr; gap:14px; } @media(max-width:860px){ .layout{ grid-template-columns:1fr; } }
+  .wk{ display:block; width:100%; text-align:left; background:#10141b; border:2px solid var(--line); border-radius:10px; padding:9px 10px; margin-bottom:8px; color:var(--text); cursor:pointer; font:inherit; }
+  .wk b{ display:block; } .wk span{ font-size:12px; color:var(--dim); } .wk.on{ border-color:var(--gold); background:#2a2412; }
+  .cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .ch{ color:var(--dim); font-size:12px; text-align:center; }
+  .day{ min-height:92px; background:#10141b; border:1px solid var(--line); border-radius:8px; padding:4px 5px; font-size:12px; position:relative; overflow:hidden; cursor:copy; }
+  .day.out{ opacity:.25; cursor:default; } .day.past{ cursor:not-allowed; opacity:.75; } .day.today{ border-color:var(--blue); box-shadow:0 0 0 1px var(--blue) inset; }
+  .day:not(.out):not(.past):hover{ background:#2a2412; border-color:var(--gold); } .day .dn{ color:var(--dim); }
+  .chip{ display:block; border-radius:5px; padding:2px 5px; margin-top:3px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:#223e57; color:#bfe3ff; cursor:default; }
+  .chip.done{ background:#16402f; color:#8ff0c2; } .chip.part{ background:#3d3a16; color:#ffe58a; }
+  .chip .x{ float:right; cursor:pointer; color:#ffd2d2; padding-left:6px; }
+  /* athlete programs */
+  .pglayout{ display:grid; grid-template-columns:260px minmax(0,1fr) 320px; gap:14px; align-items:start; } @media(max-width:1150px){ .pglayout{ grid-template-columns:1fr; } }
+  .pglib{ max-height:60vh; overflow:auto; } .pgfam{ font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; margin:10px 0 4px; }
+  .pgchip{ display:block; width:100%; text-align:left; background:#10141b; border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin-bottom:5px; cursor:grab; color:var(--text); font:inherit; font-size:13px; } .pgchip b{ color:var(--gold); }
+  .pgchip.armed{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); } .pgchip.wkb{ border-style:dashed; }
+  .pgcal{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)) 54px; gap:4px; }
+  .pgday{ min-height:110px; background:#10141b; border:1px solid var(--line); border-radius:8px; padding:4px; font-size:12px; }
+  .pgday.out{ opacity:.4; } .pgday.past{ opacity:.65; } .pgday.today{ border-color:var(--blue); } .pgday.selday{ outline:2px solid var(--gold); } .pgday.pgover{ background:#1c2a44; border-color:var(--blue); }
+  .pgdh{ display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--dim); margin-bottom:3px; flex-wrap:wrap; }
+  .pgdh .acts button{ background:none; border:0; color:var(--dim); cursor:pointer; padding:0 2px; font-size:11px; } .pgdh .acts button:hover{ color:var(--text); }
+  .pgbt{ font-size:10px; color:var(--dim); margin:2px 0; }
+  .pgcard{ background:#1d2431; border:1px solid #33405a; border-radius:7px; padding:4px 6px; margin-bottom:4px; cursor:grab; } .pgcard.lock{ cursor:pointer; opacity:.85; }
+  .pgcard.sel{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); } .pgcard.tail{ border-left:3px solid var(--gold); } .pgcard.pgbefore{ box-shadow:0 -3px 0 var(--blue); }
+  .pgcard .t{ font-weight:600; } .pgcard .s{ color:var(--dim); font-size:11px; margin-top:1px; }
+  .pgwk{ display:flex; align-items:center; justify-content:center; } .pgwk button{ writing-mode:vertical-rl; background:none; border:1px dashed var(--line); border-radius:6px; color:var(--dim); cursor:pointer; padding:6px 2px; font-size:11px; }
+  .badgeico{ font-size:20px; }
+  .rewrow{ display:flex; align-items:center; gap:10px; margin-bottom:8px; } .rewrow .ic{ font-size:26px; width:34px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap" id="root"></div>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="drills-data.js"></script>
+<script src="common.js"></script>
+<script src="charts.js"></script>
+<script>
+(function(){
+  "use strict";
+  var C = window.BPNYC, H = window.BPNYCH, esc = C.esc, api = null, root = document.getElementById("root");
+  var S = { tab: "athletes", athletes: [], assignments: [], results: [], workouts: [], badges: [], rewards: {}, streaks: [], loaded: false, needsUpdate: "",
+            rf: { athlete: "", drill: "", from: "", to: "", limit: 150 }, cy: { y: 0, m: 0 },
+            wb: { id: null, name: "", note: "", steps: [] },
+            cal: { y: 0, m: 0, target: "", brush: "", repeat: false } };
+  function $(id){ return document.getElementById(id); }
+  function nameOf(id){ var a = S.athletes.filter(function(x){ return x.id === id; })[0]; return a ? a.name : "(deleted)"; }
+  function dName(id){ var d = C.drillById(id); return d ? d.name : id; }
+  function toast(msg, bad){ var t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, bad ? 6000 : 2600); }
+  function fail(e){ toast((e && e.message) || String(e), true); }
+  function parseD(s){ var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
+  /* ---------- modal helpers ---------- */
+  function modal(html, mount){
+    var bg = document.createElement("div"); bg.className = "modalbg"; bg.innerHTML = "<div class='modal' role='dialog' aria-modal='true'>" + html + "</div>";
+    document.body.appendChild(bg);
+    function close(){ bg.remove(); }
+    bg.addEventListener("mousedown", function(e){ if(e.target === bg && !bg.getAttribute("data-sticky")) close(); });
+    if(mount) mount(bg.firstChild, close, bg);
+    return close;
+  }
+  function ask(msg, fn, yes, danger){
+    modal("<p>" + esc(msg) + "</p><div class='row' style='justify-content:flex-end'><button class='btn ghost' data-no>Cancel</button><button class='btn" + (danger ? " bad" : "") + "' data-yes>" + esc(yes || "OK") + "</button></div>", function(m, close){
+      m.querySelector("[data-no]").onclick = close; m.querySelector("[data-yes]").onclick = function(){ close(); fn(); };
+    });
+  }
+  function download(name, text, type){
+    var b = new Blob([text], { type: type || "text/plain" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function csv(rows){ return rows.map(function(r){ return r.map(function(v){ v = (v === null || v === undefined) ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n"); }
+  function fmtDT(s){ if(!s) return ""; var d = new Date(s); return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+
+  /* ---------- login ---------- */
+  function showNotSetUp(){ root.innerHTML = "<div class='panel login'><h1>Not set up yet</h1><p class='dim'>Fill in config.js with your Supabase project URL and public key (SETUP-GUIDE.txt, step 3), then reload.</p></div>"; }
+  function showLogin(msg){
+    root.innerHTML = "<div class='panel login'><h1>BPNY Admin</h1><p class='dim'>Coach login.</p><form id='lf'><label for='em'>Email</label><input id='em' type='email' autocomplete='username' required><label for='pw' style='margin-top:10px'>Password</label><input id='pw' type='password' autocomplete='current-password' required>" +
+      "<div class='err' id='err' role='alert'>" + esc(msg || "") + "</div><div style='margin-top:10px'><button class='btn' id='go' type='submit'>Log in</button></div></form></div>";
+    $("lf").addEventListener("submit", async function(ev){
+      ev.preventDefault(); $("go").disabled = true; $("err").textContent = "";
+      try{
+        await api.adminLogin($("em").value.trim(), $("pw").value);
+        if(!(await api.isAdmin())){ await api.adminSignOut(); showLogin("That login works, but it is not an admin. Run setup/2-make-me-admin.sql for this email."); return; }
+        await boot();
+      }catch(e){ $("err").textContent = "Could not log in: " + e.message; $("go").disabled = false; }
+    });
+  }
+
+  /* ---------- data ---------- */
+  async function refresh(){
+    var r = await Promise.all([api.listAthletes(), api.listAssignments(), api.listResults()]);
+    S.athletes = r[0]; S.assignments = r[1]; S.results = r[2]; S.loaded = true;
+    try{                                    // these need setup/3-schedule-streaks.sql
+      var n = await Promise.all([api.listWorkouts(), api.listBadges(), api.listRewards(), api.streaks(C.dateStr())]);
+      S.workouts = n[0]; S.badges = n[1]; S.rewards = {}; n[2].forEach(function(x){ S.rewards[x.badge_key] = x.reward_text || ""; }); S.streaks = n[3]; S.needsUpdate = "";
+    }catch(e){ S.needsUpdate = e.message || "update missing"; S.workouts = []; S.badges = []; S.streaks = []; }
+  }
+  async function boot(){
+    root.innerHTML = "<p class='dim'>Loading...</p>";
+    try{ await refresh(); }catch(e){ root.innerHTML = "<div class='panel'>Could not load data: " + esc(e.message) + "<p class='dim'>Did you run setup/1-schema.sql? Try the Setup check tab after fixing.</p><button class='btn' id='rl'>Try again</button></div>"; $("rl").onclick = boot; return; }
+    shell();
+  }
+  function shell(){
+    root.innerHTML = "<div class='top'><h1>BPNY Admin</h1><div class='tabs' id='tabs'></div><div class='grow'></div><button class='btn ghost sm' id='rf'>Refresh</button><button class='btn ghost sm' id='lo'>Log out</button></div><div id='view'></div>";
+    $("rf").onclick = async function(){ try{ await refresh(); render(); toast("Refreshed"); }catch(e){ fail(e); } };
+    $("lo").onclick = async function(){ await api.adminSignOut(); S.loaded = false; showLogin(); };
+    render();
+  }
+  var TABS = [["athletes", "Athletes"], ["workouts", "Workouts"], ["calendar", "Calendar"], ["programs", "Athlete programs"], ["results", "Results"], ["baselines", "Baselines"], ["streaks", "Streaks & rewards"], ["check", "Setup check"]];
+  function render(){
+    $("tabs").innerHTML = TABS.map(function(t){ return "<button class='tab" + (S.tab === t[0] ? " on" : "") + "' data-tab='" + t[0] + "'>" + t[1] + "</button>"; }).join("");
+    Array.prototype.forEach.call($("tabs").querySelectorAll("[data-tab]"), function(b){ b.onclick = function(){ S.tab = b.getAttribute("data-tab"); render(); if(S.tab !== "check"){ var t = S.tab; refresh().then(function(){ if(S.tab === t && !document.querySelector(".modalbg") && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) render(); }, function(){}); } }; });
+    var v = $("view");
+    if(S.needsUpdate && (S.tab === "workouts" || S.tab === "calendar" || S.tab === "programs" || S.tab === "streaks")) return viewNeedsUpdate(v);
+    ({ athletes: viewAthletes, workouts: viewWorkouts, calendar: viewCalendar, programs: viewPrograms, results: viewResults, baselines: viewBaselines, streaks: viewStreaks, check: viewCheck })[S.tab](v);
+  }
+  function viewNeedsUpdate(v){
+    v.innerHTML = "<div class='panel' style='border-color:var(--gold)'><h2 style='margin-top:0'>One more setup step</h2><p>This tab needs the database update. In Supabase, open <b>SQL Editor</b>, click <b>New query</b>, paste the whole file <b>setup/3-schedule-streaks.sql</b>, and click <b>Run</b>. Then come back here and click Refresh.</p><p class='dim small'>What the database said: " + esc(S.needsUpdate) + "</p><button class='btn' id='again'>Refresh</button></div>";
+    $("again").onclick = async function(){ try{ await refresh(); render(); }catch(e){ fail(e); } };
+  }
+  function streakOf(id){ var s = S.streaks.filter(function(x){ return x.athlete_id === id; })[0]; return s || null; }
+  function eligible(){ return S.athletes.filter(function(a){ return a.active && a.consent_given; }); }
+
+  /* ---------- athletes ---------- */
+  function consentFields(a){
+    a = a || {};
+    return "<div class='chk'><input type='checkbox' id='fCons'" + (a.consent_given ? " checked" : "") + "><label for='fCons' class='chk' style='color:var(--text)'>Parent / guardian consent has been given</label></div>" +
+      "<div class='grid' style='margin-top:8px'><div><label for='fCd'>Consent date</label><input id='fCd' type='date' value='" + esc(a.consent_date || C.dateStr()) + "'></div><div><label for='fCn'>Consent note (for example 'signed form, kept in binder')</label><input id='fCn' type='text' value='" + esc(a.consent_note || "") + "'></div></div>";
+  }
+  function showCode(name, code){
+    modal("<h2 style='margin-top:0'>Login code for " + esc(name) + "</h2><div class='bigcode' id='cd'>" + esc(code) + "</div><p class='dim small'>This code is shown <b>once</b>. Only a scrambled version is stored, so it cannot be looked up later. Give it to the athlete (or parent) now. If it is lost, use New code, which also signs out the old one.</p><div class='row' style='justify-content:flex-end'><button class='btn ghost' id='cp'>Copy</button><button class='btn' data-ok>I have noted it</button></div>", function(m, close, bg){
+      bg.setAttribute("data-sticky", "1");
+      m.querySelector("#cp").onclick = function(){ try{ navigator.clipboard.writeText(code).then(function(){ toast("Copied"); }, function(){ toast("Select the code and copy it by hand", true); }); }catch(e){ toast("Select the code and copy it by hand", true); } };
+      m.querySelector("[data-ok]").onclick = close;
+    });
+  }
+  function athleteForm(a, onSave){
+    var isNew = !a; a = a || {};
+    modal("<h2 style='margin-top:0'>" + (isNew ? "Add athlete" : "Edit " + esc(a.name)) + "</h2><div class='grid'><div><label for='fN'>Name</label><input id='fN' type='text' maxlength='80' value='" + esc(a.name || "") + "'></div><div><label for='fG'>Group (optional)</label><input id='fG' type='text' maxlength='80' value='" + esc(a.group_label || "") + "'></div><div><label for='fP'>Parent / guardian name</label><input id='fP' type='text' maxlength='120' value='" + esc(a.parent_name || "") + "'></div></div><h3>Consent</h3>" + consentFields(a) +
+      (isNew ? "" : "<div class='chk' style='margin-top:10px'><input type='checkbox' id='fAct'" + (a.active ? " checked" : "") + "><label for='fAct' class='chk' style='color:var(--text)'>Active (can log in)</label></div>") +
+      "<div class='err' id='fe'></div><div class='row' style='justify-content:flex-end;margin-top:12px'><button class='btn ghost' data-no>Cancel</button><button class='btn' data-save>" + (isNew ? "Create and get code" : "Save") + "</button></div>", function(m, close){
+      m.querySelector("[data-no]").onclick = close;
+      m.querySelector("[data-save]").onclick = async function(){
+        var nm = m.querySelector("#fN").value.trim(); if(!nm){ m.querySelector("#fe").textContent = "Enter a name."; return; }
+        var f = { name: nm, group: m.querySelector("#fG").value.trim(), parent: m.querySelector("#fP").value.trim(), consent: m.querySelector("#fCons").checked, consent_date: m.querySelector("#fCd").value || null, consent_note: m.querySelector("#fCn").value.trim() };
+        this.disabled = true;
+        try{ await onSave(f, m.querySelector("#fAct") ? m.querySelector("#fAct").checked : true); close(); }catch(e){ m.querySelector("#fe").textContent = e.message; this.disabled = false; }
+      };
+    });
+  }
+  function viewAthletes(v){
+    var counts = {}, last = {};
+    S.results.forEach(function(r){ counts[r.athlete_id] = (counts[r.athlete_id] || 0) + 1; if(!last[r.athlete_id] || r.created_at > last[r.athlete_id]) last[r.athlete_id] = r.created_at; });
+    var h = "<div class='row' style='margin-bottom:10px'><button class='btn' id='add'>+ Add athlete</button><span class='dim small'>" + S.athletes.length + " athlete(s). An athlete cannot log in until parent consent is recorded.</span></div>";
+    if(!S.athletes.length) h += "<div class='panel dim'>No athletes yet. Add one to get a login code.</div>";
+    else {
+      h += "<div class='panel scroll'><table><thead><tr><th>Name</th><th>Group</th><th>Parent</th><th>Consent</th><th>Status</th><th>Code made</th><th>Results</th><th>4-week streak</th><th>Last result</th><th></th></tr></thead><tbody>";
+      S.athletes.forEach(function(a){
+        var st = streakOf(a.id), pc = st && st.streak && st.streak.pct;
+        h += "<tr><td><b>" + esc(a.name) + "</b></td><td>" + esc(a.group_label || "") + "</td><td>" + esc(a.parent_name || "") + "</td><td>" +
+          (a.consent_given ? "<span class='tag ok'>Yes " + esc(a.consent_date || "") + "</span>" : "<span class='tag no'>Not recorded</span>") + (a.consent_note ? "<div class='dim small'>" + esc(a.consent_note) + "</div>" : "") + "</td><td>" +
+          (a.active ? "<span class='tag ok'>Active</span>" : "<span class='tag'>Off</span>") + "</td><td class='dim'>" + esc(a.code_made_at ? new Date(a.code_made_at).toLocaleDateString() : "none") + "</td><td>" + (counts[a.id] || 0) + "</td><td>" + (pc === null || pc === undefined ? "<span class='dim'>&ndash;</span>" : esc(pc) + "%") + "</td><td class='dim'>" + esc(fmtDT(last[a.id])) + "</td>" +
+          "<td style='white-space:nowrap'><button class='btn ghost sm' data-edit='" + a.id + "'>Edit</button> <button class='btn ghost sm' data-newcode='" + a.id + "'>New code</button> <button class='btn ghost sm' data-del='" + a.id + "'>Delete</button></td></tr>";
+      });
+      h += "</tbody></table></div>";
+    }
+    v.innerHTML = h;
+    $("add").onclick = function(){ athleteForm(null, async function(f){
+      var r = await api.createAthlete(f); await refresh(); render(); showCode(f.name, r.code);
+    }); };
+    Array.prototype.forEach.call(v.querySelectorAll("[data-edit]"), function(b){ b.onclick = function(){
+      var a = S.athletes.filter(function(x){ return x.id === b.getAttribute("data-edit"); })[0];
+      athleteForm(a, async function(f, active){
+        await api.updateAthlete(a.id, { name: f.name, group_label: f.group || null, parent_name: f.parent || null, consent_given: f.consent, consent_date: f.consent ? (f.consent_date || C.dateStr()) : null, consent_note: f.consent_note || null, active: active });
+        await refresh(); render(); toast("Saved");
+      });
+    }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-newcode]"), function(b){ b.onclick = function(){
+      var a = S.athletes.filter(function(x){ return x.id === b.getAttribute("data-newcode"); })[0];
+      ask("Make a new code for " + a.name + "? The old code stops working and every device signed in as this athlete is signed out.", async function(){
+        try{ var r = await api.resetCode(a.id); await refresh(); render(); showCode(a.name, r.code); }catch(e){ fail(e); }
+      }, "Make new code");
+    }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-del]"), function(b){ b.onclick = function(){
+      var a = S.athletes.filter(function(x){ return x.id === b.getAttribute("data-del"); })[0];
+      ask("Delete " + a.name + " and ALL of their scheduled sessions, results and badges? This cannot be undone. (Consider turning them off with Edit instead, or download a backup first on the Setup check tab.)", async function(){
+        try{ await api.deleteAthlete(a.id); await refresh(); render(); toast("Deleted"); }catch(e){ fail(e); }
+      }, "Delete everything", true);
+    }; });
+  }
+
+  /* ---------- workouts (saved bundles of drills) ---------- */
+  function optsOf(id){ return (window.BPNY_OPTS && window.BPNY_OPTS[id]) || []; }
+  function stepHtml(s, i){
+    var d = C.drillById(s.drill), opts = optsOf(s.drill), n = Object.keys(s.settings || {}).length;
+    var h = "<details class='step'><summary><b>" + (i + 1) + ". " + esc(d ? d.name : s.drill) + "</b> <span class='dim small'>" + (n ? n + " setting(s) changed" : "default settings") + "</span> <span style='float:right'><button class='btn ghost sm' data-up='" + i + "'>&uarr;</button> <button class='btn ghost sm' data-dn='" + i + "'>&darr;</button> <button class='btn ghost sm' data-rm='" + i + "'>Remove</button></span></summary><div class='opts'>";
+    var hasLv = s.drill !== "baseline-battery" && opts.some(function(o){ return o[0] === "optLevel" || o[0] === "optTrackLevel" || o[0] === "optMemLevel"; });
+    if(hasLv) h += "<div style='grid-column:1/-1'><label>Starting level each session</label><select data-carry='" + i + "'><option value=''" + (s.carry === "pin" ? "" : " selected") + ">Continue from the level the athlete finished last time (default)</option><option value='pin'" + (s.carry === "pin" ? " selected" : "") + ">Always start at the level set below</option></select><div class='dim small'>Continuing only happens if the athlete's last run of this drill used the same other settings. The level below is used for the first run, or when &quot;always start&quot; is chosen.</div></div>";
+    else if(s.drill === "baseline-battery") h += "<div class='dim small' style='grid-column:1/-1'>The Baseline Battery always starts from the same point, so retests can be compared.</div>";
+    opts.forEach(function(o){
+      var cur = (s.settings && s.settings[o[0]] !== undefined) ? s.settings[o[0]] : o[2];
+      h += "<div><label>" + esc(o[1]) + "</label><select data-st='" + i + "' data-opt='" + esc(o[0]) + "'>" + o[3].map(function(x){ return "<option value='" + esc(x[0]) + "'" + (String(x[0]) === String(cur) ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select></div>";
+    });
+    return h + "</div></details>";
+  }
+  function viewWorkouts(v){
+    var B = S.wb, fams = {}; (window.BPNY_DRILLS || []).filter(function(d){ return !d.retired; }).forEach(function(d){ (fams[d.family] = fams[d.family] || []).push(d); });
+    var sel = "<select id='bAddSel'>" + Object.keys(fams).map(function(f){ return "<optgroup label='" + esc(f) + "'>" + fams[f].map(function(d){ return "<option value='" + esc(d.id) + "'>" + esc(d.code + " " + d.name) + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</select>";
+    var h = "<div class='panel'><h2 style='margin-top:0'>" + (B.id ? "Edit workout" : "New workout") + "</h2><p class='dim small' style='margin-top:0'>A workout is a bundle of drills, in order, with settings. Build it once here, then paint it onto days in the Calendar tab. Changing a workout later does not change sessions already on the calendar.</p>" +
+      "<div class='grid'><div><label for='bT'>Name (what the athlete sees)</label><input id='bT' type='text' maxlength='120' value='" + esc(B.name) + "' placeholder='Tracking A'></div><div><label for='bN'>Note to athlete (optional)</label><input id='bN' type='text' maxlength='500' value='" + esc(B.note) + "'></div></div>" +
+      "<h3>Drills in order</h3>" + (B.steps.length ? B.steps.map(stepHtml).join("") : "<div class='dim small'>No drills yet. Add one below.</div>") +
+      "<div class='row' style='margin-top:8px'><div style='min-width:260px;flex:1'>" + sel + "</div><button class='btn ghost' id='bAdd'>Add drill</button></div>" +
+      "<div class='err' id='bErr'></div><div class='row' style='margin-top:10px'><button class='btn' id='bSave'>" + (B.id ? "Save changes" : "Save workout") + "</button>" + (B.id ? "<button class='btn ghost' id='bNew'>Cancel editing</button>" : "") + "</div></div>";
+    h += "<h2>Saved workouts</h2>";
+    if(!S.workouts.length) h += "<div class='panel dim'>No workouts yet. Save one above.</div>";
+    else {
+      h += "<div class='panel scroll'><table><thead><tr><th>Name</th><th>Drills</th><th></th></tr></thead><tbody>";
+      S.workouts.forEach(function(w){ h += "<tr><td><b>" + esc(w.name) + "</b>" + (w.note ? "<div class='dim small'>" + esc(w.note) + "</div>" : "") + "</td><td class='small dim'>" + (w.steps || []).map(function(s){ return esc(dName(s.drill)); }).join(" &rarr; ") + "</td><td style='white-space:nowrap'><button class='btn ghost sm' data-wedit='" + w.id + "'>Edit</button> <button class='btn ghost sm' data-wdup='" + w.id + "'>Duplicate</button> <button class='btn ghost sm' data-wdel='" + w.id + "'>Delete</button></td></tr>"; });
+      h += "</tbody></table></div>";
+    }
+    var old = S.assignments.filter(function(a){ return !a.session_date; });
+    if(old.length){
+      h += "<h2>Older assignments (not on the calendar)</h2><div class='panel scroll'><table><thead><tr><th>Athlete</th><th>Title</th><th>Drills</th><th>Progress</th><th></th></tr></thead><tbody>";
+      old.forEach(function(a){ var done = {}; S.results.forEach(function(r){ if(r.assignment_id === a.id && r.step !== null && r.step !== undefined) done[r.step] = 1; });
+        h += "<tr><td>" + esc(nameOf(a.athlete_id)) + "</td><td>" + esc(a.title) + "</td><td class='small dim'>" + (a.steps || []).map(function(s){ return esc(dName(s.drill)); }).join(", ") + "</td><td>" + Object.keys(done).length + " / " + (a.steps || []).length + "</td><td><button class='btn ghost sm' data-oldel='" + a.id + "'>Delete</button></td></tr>"; });
+      h += "</tbody></table></div><p class='dim small'>These were made before the calendar existed. Athletes still see them under Other assignments. They do not count toward streaks.</p>";
+    }
+    v.innerHTML = h;
+    function keep(){ B.name = $("bT").value; B.note = $("bN").value; }
+    ["bT", "bN"].forEach(function(id){ $(id).addEventListener("input", keep); });
+    $("bAdd").onclick = function(){ keep(); B.steps.push({ drill: $("bAddSel").value, settings: {} }); render(); };
+    Array.prototype.forEach.call(v.querySelectorAll("[data-rm]"), function(b){ b.onclick = function(ev){ ev.preventDefault(); keep(); B.steps.splice(+b.getAttribute("data-rm"), 1); render(); }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-up]"), function(b){ b.onclick = function(ev){ ev.preventDefault(); keep(); var i = +b.getAttribute("data-up"); if(i > 0){ var t = B.steps[i]; B.steps[i] = B.steps[i - 1]; B.steps[i - 1] = t; } render(); }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-dn]"), function(b){ b.onclick = function(ev){ ev.preventDefault(); keep(); var i = +b.getAttribute("data-dn"); if(i < B.steps.length - 1){ var t = B.steps[i]; B.steps[i] = B.steps[i + 1]; B.steps[i + 1] = t; } render(); }; });
+    Array.prototype.forEach.call(v.querySelectorAll("select[data-st]"), function(s){ s.onchange = function(){
+      var i = +s.getAttribute("data-st"), id = s.getAttribute("data-opt"), o = optsOf(B.steps[i].drill).filter(function(x){ return x[0] === id; })[0];
+      if(String(s.value) === String(o[2])) delete B.steps[i].settings[id]; else B.steps[i].settings[id] = s.value;
+    }; });
+    Array.prototype.forEach.call(v.querySelectorAll("select[data-carry]"), function(s){ s.onchange = function(){ var st = B.steps[+s.getAttribute("data-carry")]; if(s.value === "pin") st.carry = "pin"; else delete st.carry; }; });
+    $("bSave").onclick = async function(){
+      keep(); var err = $("bErr"); err.textContent = "";
+      if(!B.name.trim()){ err.textContent = "Give the workout a name."; return; }
+      if(!B.steps.length){ err.textContent = "Add at least one drill."; return; }
+      this.disabled = true;
+      try{
+        await api.saveWorkout({ id: B.id, name: B.name.trim(), note: B.note.trim(), steps: B.steps.map(function(s){ var o = { drill: s.drill, settings: s.settings || {} }; if(s.carry === "pin") o.carry = "pin"; return o; }) });
+        S.wb = { id: null, name: "", note: "", steps: [] }; await refresh(); render(); toast("Workout saved");
+      }catch(e){ err.textContent = e.message; this.disabled = false; }
+    };
+    var nb = $("bNew"); if(nb) nb.onclick = function(){ S.wb = { id: null, name: "", note: "", steps: [] }; render(); };
+    function wById(id){ return S.workouts.filter(function(x){ return x.id === id; })[0]; }
+    Array.prototype.forEach.call(v.querySelectorAll("[data-wedit]"), function(b){ b.onclick = function(){ var w = wById(b.getAttribute("data-wedit")); S.wb = { id: w.id, name: w.name, note: w.note || "", steps: JSON.parse(JSON.stringify(w.steps)) }; render(); window.scrollTo(0, 0); }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-wdup]"), function(b){ b.onclick = function(){ var w = wById(b.getAttribute("data-wdup")); S.wb = { id: null, name: w.name + " (copy)", note: w.note || "", steps: JSON.parse(JSON.stringify(w.steps)) }; render(); window.scrollTo(0, 0); }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-wdel]"), function(b){ b.onclick = function(){ var w = wById(b.getAttribute("data-wdel")); ask("Delete the workout '" + w.name + "'? Sessions already on the calendar keep their drills.", async function(){ try{ await api.deleteWorkout(w.id); if(S.wb.id === w.id) S.wb = { id: null, name: "", note: "", steps: [] }; await refresh(); render(); }catch(e){ fail(e); } }, "Delete", true); }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-oldel]"), function(b){ b.onclick = function(){ var a = S.assignments.filter(function(x){ return x.id === b.getAttribute("data-oldel"); })[0]; ask("Delete the assignment '" + a.title + "' for " + nameOf(a.athlete_id) + "? Saved results stay, but are no longer linked to it.", async function(){ try{ await api.deleteAssignment(a.id); await refresh(); render(); }catch(e){ fail(e); } }, "Delete", true); }; });
+  }
+
+  /* ---------- calendar: click a day to schedule ---------- */
+  function targetIds(){
+    var t = S.cal.target, el = eligible();
+    if(t === "all") return el.map(function(a){ return a.id; });
+    if(t.indexOf("g:") === 0) return el.filter(function(a){ return (a.group_label || "") === t.slice(2); }).map(function(a){ return a.id; });
+    if(t.indexOf("a:") === 0) return el.filter(function(a){ return a.id === t.slice(2); }).map(function(a){ return a.id; });
+    return [];
+  }
+  function stepsDone(a, resSet){ var d = resSet[a.id] || {}; return (a.steps || []).length > 0 && a.steps.every(function(s, i){ return d[i]; }); }
+  function resMap(){ var m = {}; S.results.forEach(function(r){ if(r.assignment_id && r.step !== null && r.step !== undefined){ (m[r.assignment_id] = m[r.assignment_id] || {})[r.step] = 1; } }); return m; }
+  function viewCalendar(v){
+    var K = S.cal, el = eligible();
+    if(!K.y){ var n = new Date(); K.y = n.getFullYear(); K.m = n.getMonth(); }
+    if(!K.brush && S.workouts.length) K.brush = S.workouts[0].id;
+    if(K.brush && !S.workouts.filter(function(w){ return w.id === K.brush; })[0]) K.brush = S.workouts.length ? S.workouts[0].id : "";
+    var groups = {}; el.forEach(function(a){ if(a.group_label) groups[a.group_label] = (groups[a.group_label] || 0) + 1; });
+    if(!K.target && el.length) K.target = "a:" + el[0].id;
+    var ids = targetIds(), idset = {}; ids.forEach(function(i){ idset[i] = 1; });
+    var tk = C.dateStr(), res = resMap();
+    var byDate = {};   // date -> title -> [assignments]
+    S.assignments.forEach(function(a){ if(a.session_date && a.active && idset[a.athlete_id]){ ((byDate[a.session_date] = byDate[a.session_date] || {})[a.title] = byDate[a.session_date][a.title] || []).push(a); } });
+    var grid = H.monthGrid(K.y, K.m, function(k){
+      var titles = byDate[k] || {}, html = "";
+      Object.keys(titles).forEach(function(t){
+        var list = titles[t], done = list.filter(function(a){ return stepsDone(a, res); }).length, any = list.filter(function(a){ return res[a.id]; }).length, cls = "chip";
+        if(done === list.length) cls += " done"; else if(any) cls += " part";
+        var lab = esc(t) + (list.length > 1 ? " ×" + list.length : "") + (list.length > 1 && done ? " (" + done + " done)" : "");
+        html += "<span class='" + cls + "' title='" + esc(t + ": " + done + " of " + list.length + " finished") + "'>" + (list.length === 1 && done ? "✓ " : "") + lab + (any < list.length ? "<span class='x' data-rm='" + esc(k) + "|" + esc(t) + "' title='Remove'>✕</span>" : "") + "</span>";
+      });
+      return { cls: (k === tk ? "today " : "") + (k < tk ? "past" : ""), html: html };
+    });
+    var h = "<h2 style='margin-top:0'>Calendar</h2><p class='dim small' style='margin-top:0'>Three steps: 1) pick who it is for, 2) pick a workout, 3) click the days. Each click saves immediately. Athletes can start a session on its day by tapping it.</p>";
+    if(!el.length) h += "<div class='panel dim'>No eligible athletes yet. Add an athlete and record parent consent first.</div>";
+    else if(!S.workouts.length) h += "<div class='panel dim'>No workouts yet. Build one in the Workouts tab first.</div>";
+    else {
+      h += "<div class='layout'><div><div class='panel'><div class='small dim'>1 &middot; WHO</div><select id='cT' style='margin-top:4px'>" +
+        el.map(function(a){ return "<option value='a:" + a.id + "'" + (K.target === "a:" + a.id ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") +
+        "<option value='all'" + (K.target === "all" ? " selected" : "") + ">Everyone (" + el.length + " athletes)</option>" +
+        Object.keys(groups).sort().map(function(g){ return "<option value='g:" + esc(g) + "'" + (K.target === "g:" + g ? " selected" : "") + ">Group: " + esc(g) + " (" + groups[g] + ")</option>"; }).join("") + "</select>" +
+        "<div class='small dim' style='margin-top:14px'>2 &middot; WORKOUT (click to choose)</div><div style='margin-top:6px'>" +
+        S.workouts.map(function(w){ return "<button class='wk" + (w.id === K.brush ? " on" : "") + "' data-w='" + w.id + "'><b>" + esc(w.name) + "</b><span>" + (w.steps || []).length + " drill(s)</span></button>"; }).join("") + "</div>" +
+        "<label class='chk small' style='margin-top:6px'><input type='checkbox' id='cRep'" + (K.repeat ? " checked" : "") + "> Also repeat every week for 4 weeks</label></div></div>" +
+        "<div class='panel'><div class='row' style='justify-content:space-between;margin-bottom:8px'><button class='btn ghost sm' id='cp' aria-label='Previous month'>&larr;</button><b>" + esc(H.monthName(K.y, K.m)) + "</b><span><button class='btn ghost sm' id='ct'>Today</button> <button class='btn ghost sm' id='cn' aria-label='Next month'>&rarr;</button></span></div>" +
+        "<div class='small dim' style='margin-bottom:8px'>3 &middot; CLICK A DAY to add <b style='color:var(--gold)'>" + esc((S.workouts.filter(function(w){ return w.id === K.brush; })[0] || {}).name || "") + "</b> for " + ids.length + " athlete(s). Click ✕ on a chip to remove it. Sessions that an athlete has started cannot be removed.</div>" + grid + "</div></div>";
+    }
+    v.innerHTML = h;
+    if(!el.length || !S.workouts.length) return;
+    $("cT").onchange = function(){ K.target = this.value; render(); };
+    Array.prototype.forEach.call(v.querySelectorAll("[data-w]"), function(b){ b.onclick = function(){ K.brush = b.getAttribute("data-w"); render(); }; });
+    $("cRep").onchange = function(){ K.repeat = this.checked; };
+    $("cp").onclick = function(){ K.m--; if(K.m < 0){ K.m = 11; K.y--; } render(); };
+    $("cn").onclick = function(){ K.m++; if(K.m > 11){ K.m = 0; K.y++; } render(); };
+    $("ct").onclick = function(){ var n = new Date(); K.y = n.getFullYear(); K.m = n.getMonth(); render(); };
+    v.querySelector(".cal").addEventListener("click", async function(e){
+      var x = e.target.closest(".x");
+      if(x){
+        var p = x.getAttribute("data-rm").split("|"), list = (byDate[p[0]] || {})[p[1]] || [], rm = list.filter(function(a){ return !res[a.id]; });
+        if(!rm.length){ toast("These sessions have been started, so they stay.", true); return; }
+        var go = async function(){ try{ await api.deleteAssignments(rm.map(function(a){ return a.id; })); await refresh(); render(); toast("Removed " + rm.length + (rm.length > 1 ? " sessions" : " session")); }catch(er){ fail(er); } };
+        if(rm.length > 1) ask("Remove '" + p[1] + "' on " + p[0] + " for " + rm.length + " athletes?", go, "Remove", true); else go();
+        return;
+      }
+      var d = e.target.closest(".day"); if(!d || !d.getAttribute("data-k")) return;
+      var k = d.getAttribute("data-k"); if(k < tk){ toast("That day has already passed.", true); return; }
+      var w = S.workouts.filter(function(x){ return x.id === K.brush; })[0]; if(!w || !ids.length) return;
+      var rows = [], weeks = K.repeat ? 4 : 1, base = parseD(k);
+      for(var i = 0; i < weeks; i++){
+        var dk = C.dateStr(H.addDays(base, 7 * i));
+        ids.forEach(function(aid){
+          var dup = S.assignments.some(function(a){ return a.athlete_id === aid && a.session_date === dk && a.title === w.name && a.active; });
+          if(!dup) rows.push({ athlete_id: aid, title: w.name, steps: JSON.parse(JSON.stringify(w.steps)), note: w.note || null, session_date: dk, start_date: dk, due_date: dk });
+        });
+      }
+      if(!rows.length){ toast("Already scheduled."); return; }
+      try{ await api.createAssignments(rows); await refresh(); render(); toast("Added " + w.name + (K.repeat ? " (weekly)" : "") + ": " + rows.length + " session(s) saved"); }catch(er){ fail(er); }
+    });
+  }
+
+  /* ---------- athlete programs (per-athlete calendar: drag, tailor, copy and paste) ---------- */
+  var LVO = ["optLevel", "optTrackLevel", "optMemLevel"];
+  var PG = S.pg = { ath: "", y: 0, m: 0, sel: null, selDay: "", clip: null, armed: "", q: "", busy: false };
+  function pgOpts(id){ return optsOf(id); }
+  function pgLvOpt(drill){ var o = pgOpts(drill); for(var i = 0; i < o.length; i++){ if(LVO.indexOf(o[i][0]) >= 0) return o[i]; } return null; }
+  function pgVal(st, o){ return (st.settings && st.settings[o[0]] !== undefined) ? String(st.settings[o[0]]) : String(o[2]); }
+  function pgLabel(o, v){ for(var i = 0; i < o[3].length; i++){ if(String(o[3][i][0]) === String(v)) return o[3][i][1]; } return v; }
+  function pgMins(d){ var m = /(\d+)/.exec((d && d.mins) || ""); return m ? +m[1] : 5; }
+  function pgStep(st){ var o = { drill: st.drill, settings: JSON.parse(JSON.stringify(st.settings || {})) }; if(st.carry === "pin") o.carry = "pin"; return o; }
+  function pgBlocks(day){ return S.assignments.filter(function(a){ return a.athlete_id === PG.ath && a.session_date === day && a.active; }); }
+  function pgLocked(a){ return S.results.some(function(r){ return r.assignment_id === a.id; }); }
+  function pgFind(sel){ if(!sel) return null; var a = S.assignments.filter(function(x){ return x.id === sel.aid; })[0]; return (a && a.steps[sel.i]) ? { a: a, st: a.steps[sel.i] } : null; }
+  function pgSummary(st){
+    var parts = [], lo = pgLvOpt(st.drill), r = pgOpts(st.drill).filter(function(o){ return o[0] === "optRounds"; })[0];
+    if(lo) parts.push("Level " + pgVal(st, lo) + (st.carry === "pin" ? " (fixed)" : " (continues)"));
+    if(r) parts.push(pgLabel(r, pgVal(st, r)));
+    var n = Object.keys(st.settings || {}).length; if(n) parts.push(n + " tailored");
+    return parts.join(" · ") || "default settings";
+  }
+  async function pgSave(a, steps){
+    if(!steps.length){ await api.deleteAssignment(a.id); S.assignments = S.assignments.filter(function(x){ return x.id !== a.id; }); }
+    else { await api.updateAssignment(a.id, { steps: steps }); a.steps = steps; }
+  }
+  /* add steps to a day (the first session of the day that has not been started, or a new one). before = { aid, i } puts them ahead of a card */
+  async function pgAdd(day, steps, before, title){
+    if(day < C.dateStr()){ toast("That day has already passed.", true); return false; }
+    var open = pgBlocks(day).filter(function(a){ return !pgLocked(a); });
+    if(before){ var tb = open.filter(function(b){ return b.id === before.aid; })[0]; if(tb){ var st = tb.steps.slice(); Array.prototype.splice.apply(st, [before.i, 0].concat(steps)); await pgSave(tb, st); return true; } }
+    if(open.length){ await pgSave(open[0], open[0].steps.concat(steps)); return true; }
+    var rows = await api.createAssignments([{ athlete_id: PG.ath, title: title || "Session", steps: steps, note: null, session_date: day, start_date: day, due_date: day }]);
+    S.assignments = S.assignments.concat(rows); return true;
+  }
+  async function pgRun(fn){
+    if(PG.busy){ toast("Saving, one moment...", true); return; }
+    PG.busy = true;
+    try{ await fn(); }catch(e){ fail(e); }
+    PG.busy = false; render();
+  }
+  function pgDateKey(d){ return C.dateStr(d); }
+  function pgPaste(day){
+    if(!PG.clip || !PG.clip.length){ toast("Nothing copied yet", true); return; }
+    pgRun(async function(){ if(await pgAdd(day, PG.clip.map(pgStep), null, PG.clipTitle)) toast("Pasted " + PG.clip.length + " drill(s)"); });
+  }
+  function viewPrograms(v){
+    var el = eligible();
+    if(!PG.y){ var n0 = new Date(); PG.y = n0.getFullYear(); PG.m = n0.getMonth(); }
+    if(!el.length){ v.innerHTML = "<h2 style='margin-top:0'>Athlete programs</h2><div class='panel dim'>No eligible athletes yet. Add an athlete and record parent consent first.</div>"; return; }
+    if(!el.filter(function(a){ return a.id === PG.ath; })[0]) PG.ath = el[0].id;
+    var tk = C.dateStr(), res = resMap(), prog = S.assignments.filter(function(a){ return a.athlete_id === PG.ath && a.session_date && a.active; });
+    var byDate = {}; prog.forEach(function(a){ (byDate[a.session_date] = byDate[a.session_date] || []).push(a); });
+    var days = 0, total = 0, tail = 0;
+    Object.keys(byDate).forEach(function(k){ if(k >= tk){ days++; byDate[k].forEach(function(a){ (a.steps || []).forEach(function(s){ total += pgMins(C.drillById(s.drill)); if(Object.keys(s.settings || {}).length || s.carry === "pin") tail++; }); }); } });
+    var fams = {}; (window.BPNY_DRILLS || []).filter(function(d){ return !d.retired; }).forEach(function(d){ (fams[d.family] = fams[d.family] || []).push(d); });
+    var q = (PG.q || "").toLowerCase();
+    var lib = Object.keys(fams).map(function(f){
+      var l = fams[f].filter(function(d){ return !q || (d.name + " " + d.code + " " + d.family).toLowerCase().indexOf(q) >= 0; });
+      return l.length ? "<div class='pgfam'>" + esc(f) + "</div>" + l.map(function(d){ return "<button class='pgchip" + (PG.armed === d.id ? " armed" : "") + "' draggable='true' data-drag='lib:" + esc(d.id) + "' data-arm='" + esc(d.id) + "'><b>" + esc(d.code) + "</b> " + esc(d.name) + "<div class='dim small'>" + esc(d.mins) + "</div></button>"; }).join("") : "";
+    }).join("");
+    var wks = S.workouts.map(function(w){ return "<button class='pgchip wkb' draggable='true' data-drag='wk:" + w.id + "'><b>&#9776;</b> " + esc(w.name) + "<div class='dim small'>" + (w.steps || []).length + " drills &middot; drag onto a day</div></button>"; }).join("");
+    var first = new Date(PG.y, PG.m, 1), dim = new Date(PG.y, PG.m + 1, 0).getDate(), rows = Math.ceil((first.getDay() + dim) / 7), cells = "", w, d;
+    for(w = 0; w < rows; w++){
+      var wk0 = null;
+      for(d = 0; d < 7; d++){
+        var dt = new Date(PG.y, PG.m, 1 - first.getDay() + w * 7 + d), k = pgDateKey(dt), inM = dt.getMonth() === PG.m, past = k < tk; if(d === 0) wk0 = k;
+        var blocks = byDate[k] || [], tm = 0;
+        blocks.forEach(function(a){ (a.steps || []).forEach(function(s){ tm += pgMins(C.drillById(s.drill)); }); });
+        var inner = blocks.map(function(a){
+          var lock = pgLocked(a), done = res[a.id] || {};
+          return (blocks.length > 1 ? "<div class='pgbt'>" + esc(a.title) + (lock ? " &#128274;" : "") + "</div>" : (lock ? "<div class='pgbt'>started &#128274;</div>" : "")) + (a.steps || []).map(function(s, i){
+            var dd = C.drillById(s.drill), sel = PG.sel && PG.sel.aid === a.id && PG.sel.i === i, tl = Object.keys(s.settings || {}).length || s.carry === "pin";
+            return "<div class='pgcard" + (sel ? " sel" : "") + (tl ? " tail" : "") + (lock || past ? " lock" : "") + "' " + (lock || past ? "" : "draggable='true' data-drag='card:" + a.id + "|" + i + "' ") + "data-card='" + a.id + "|" + i + "'><div class='t'>" + (done[i] ? "&#10003; " : "") + esc(dd ? dd.code + " " + dd.name : s.drill) + "</div><div class='s'>" + esc(pgSummary(s)) + "</div></div>";
+          }).join("");
+        }).join("");
+        cells += "<div class='pgday" + (inM ? "" : " out") + (k === tk ? " today" : "") + (past ? " past" : "") + (PG.selDay === k ? " selday" : "") + "' data-day='" + k + "'><div class='pgdh'><span>" + dt.getDate() + (tm ? " &middot; ~" + tm + " min" : "") + "</span><span class='acts'>" + (blocks.length ? "<button data-copyday='" + k + "'>copy</button>" : "") + (PG.clip && !past ? "<button data-paste='" + k + "'>paste</button>" : "") + (blocks.some(function(a){ return !pgLocked(a); }) && !past ? "<button data-clear='" + k + "'>clear</button>" : "") + "</span></div>" + inner + "</div>";
+      }
+      cells += "<div class='pgwk'><button data-repeat='" + wk0 + "' title='Copy this whole week to the next week'>repeat week &darr;</button></div>";
+    }
+    var cal = "<div class='pgcal'>" + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(function(n){ return "<div class='ch'>" + n + "</div>"; }).join("") + "<div></div>" + cells + "</div>";
+    var cur = S.athletes.filter(function(a){ return a.id === PG.ath; })[0], others = el.filter(function(a){ return a.id !== PG.ath; });
+    var left = "<div class='panel'><label for='pgAth'>Athlete</label><select id='pgAth'>" + el.map(function(a){ return "<option value='" + a.id + "'" + (a.id === PG.ath ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") + "</select>" +
+      (others.length ? "<div style='margin-top:8px'><button class='btn ghost sm' id='pgCopyProg'>Copy another athlete's program&hellip;</button></div>" : "") +
+      "<div class='dim small' style='margin-top:8px'>Upcoming: " + days + " session day(s) &middot; ~" + total + " min &middot; " + tail + " tailored drill(s)</div><hr style='border:0;border-top:1px solid var(--line);margin:12px 0'>" +
+      "<label for='pgQ'>Drills</label><input type='text' id='pgQ' placeholder='Search drills' value='" + esc(PG.q) + "'><div class='dim small' style='margin:6px 0'>Drag a drill onto a day, or click one then click days.</div><div class='pglib'>" + (wks ? "<div class='pgfam'>Saved workouts</div>" + wks : "") + lib + "</div></div>";
+    var center = "<div class='panel'><div class='row' style='justify-content:space-between;margin-bottom:8px'><div><b style='font-size:17px'>" + esc(cur.name) + "</b> <span class='dim'>program calendar</span></div><div class='row'><button class='btn ghost sm' id='pgPv' aria-label='Previous month'>&larr;</button><b>" + esc(H.monthName ? H.monthName(PG.y, PG.m) : (PG.y + "-" + (PG.m + 1))) + "</b><button class='btn ghost sm' id='pgTd'>Today</button><button class='btn ghost sm' id='pgNx' aria-label='Next month'>&rarr;</button></div></div>" +
+      "<div class='dim small' style='margin-bottom:8px'>" + (PG.armed ? "<b style='color:var(--gold)'>Click a day to add " + esc(dName(PG.armed)) + "</b> (Esc to stop). " : "") + "Every change saves straight away and shows on " + esc(cur.name) + "'s calendar in the app. Drag cards between days to move them, hold Ctrl while dropping to copy. Ctrl+C and Ctrl+V copy and paste the selected drill or day. Delete removes a drill. A gold edge marks a drill tailored for this athlete. Past days and sessions the athlete has started are locked.</div>" + cal + "</div>";
+    var f = pgFind(PG.sel), right;
+    if(!f){
+      var dayBlocks = PG.selDay ? pgBlocks(PG.selDay) : [], eb = "";
+      dayBlocks.filter(function(a){ return !pgLocked(a) && PG.selDay >= tk; }).forEach(function(a, bi){
+        eb += "<label>Session name (what the athlete sees)</label><input type='text' maxlength='120' data-btitle='" + a.id + "' value='" + esc(a.title) + "'><label>Note to the athlete (optional)</label><input type='text' maxlength='500' data-bnote='" + a.id + "' value='" + esc(a.note || "") + "'>";
+      });
+      right = "<div class='panel'><h2 style='margin-top:0'>Tailor a drill</h2><div class='dim small' style='line-height:1.5'>Click a drill on the calendar to change its level and settings for <b>" + esc(cur.name) + "</b> only. Other athletes keep their own copies.</div>" + (PG.selDay ? "<hr style='border:0;border-top:1px solid var(--line);margin:12px 0'><b>" + esc(PG.selDay) + "</b>" + (eb || "<div class='dim small' style='margin-top:4px'>Nothing editable on this day.</div>") : "") + "</div>";
+    } else {
+      var a = f.a, st = f.st, dd = C.drillById(st.drill), opts = pgOpts(st.drill), lo = pgLvOpt(st.drill), same = [], editable = !pgLocked(a) && a.session_date >= tk;
+      S.assignments.filter(function(x){ return x.athlete_id === PG.ath && x.session_date && x.active && x.session_date >= tk && !pgLocked(x); }).sort(function(x, y){ return x.session_date < y.session_date ? -1 : 1; }).forEach(function(x){ x.steps.forEach(function(s, i){ if(s.drill === st.drill) same.push({ a: x, i: i }); }); });
+      right = "<div class='panel'><h2 style='margin-top:0'>Tailor a drill</h2><div style='font-weight:700;font-size:16px'>" + esc(dd ? dd.code + " " + dd.name : st.drill) + "</div><div class='dim small' style='margin:4px 0'>" + esc(dd ? dd.blurb : "") + "</div><div class='dim small'>" + esc(a.session_date) + " &middot; " + esc(cur.name) + (editable ? "" : " &middot; <b style='color:var(--gold)'>locked (past or started)</b>") + "</div>";
+      if(lo) right += "<label>Level each time</label><select data-pcarry" + (editable ? "" : " disabled") + "><option value=''" + (st.carry === "pin" ? "" : " selected") + ">Continue from where the athlete finished last time</option><option value='pin'" + (st.carry === "pin" ? " selected" : "") + ">Always start at the level set below</option></select>";
+      opts.forEach(function(o){ var cv = pgVal(st, o); right += "<label>" + esc(o[1]) + ((st.settings && st.settings[o[0]] !== undefined) ? " <span style='color:var(--gold)'>&bull; changed</span>" : "") + "</label><select data-popt='" + esc(o[0]) + "'" + (editable ? "" : " disabled") + ">" + o[3].map(function(x){ return "<option value='" + esc(x[0]) + "'" + (String(x[0]) === cv ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select>"; });
+      if(editable){
+        right += "<hr style='border:0;border-top:1px solid var(--line);margin:12px 0'><div class='row'><button class='btn ghost sm' id='pgDup'>Duplicate</button><button class='btn ghost sm' id='pgCp1'>Copy</button><button class='btn ghost sm' id='pgRst'>Reset to defaults</button><button class='btn bad sm' id='pgRm'>Remove</button></div>";
+        if(same.length > 1 || lo){
+          right += "<hr style='border:0;border-top:1px solid var(--line);margin:12px 0'><b>Across " + esc(cur.name) + "'s upcoming sessions (" + same.length + ")</b><div class='dim small'>Only sessions not yet started are changed.</div><div class='row' style='margin-top:6px'><button class='btn ghost sm' id='pgAll'>Use these settings everywhere</button></div>";
+          if(lo && same.length > 1) right += "<label>Ramp the level over the sessions</label><div class='row'><span class='dim small'>start</span><select id='pgRS' style='width:110px'>" + lo[3].map(function(x){ return "<option value='" + esc(x[0]) + "'" + (String(x[0]) === pgVal(st, lo) ? " selected" : "") + ">" + esc(String(x[1]).replace("Level ", "")) + "</option>"; }).join("") + "</select><span class='dim small'>+</span><select id='pgRT' style='width:70px'><option>0</option><option selected>1</option><option>2</option></select><span class='dim small'>each session</span><button class='btn sm' id='pgRamp'>Apply</button></div><div class='dim small' style='margin-top:4px'>Sets the level on all " + same.length + " upcoming sessions in date order and fixes it so it does not drift.</div>";
+        }
+      }
+      right += "</div>";
+    }
+    v.innerHTML = "<h2 style='margin-top:0'>Athlete programs</h2><div class='pglayout'>" + left + center + "<div>" + right + "</div></div>";
+    pgWire(v);
+  }
+  function pgClear(){ Array.prototype.forEach.call(document.querySelectorAll(".pgover,.pgbefore"), function(x){ x.classList.remove("pgover", "pgbefore"); }); }
+  var pgDrag = null, pgKeys = false;
+  function pgWire(v){
+    v.onclick = function(e){
+      var t = e.target, a;
+      if((a = t.closest("[data-copyday]"))){ var bl = pgBlocks(a.getAttribute("data-copyday")); PG.clip = []; bl.forEach(function(b){ b.steps.forEach(function(s){ PG.clip.push(pgStep(s)); }); }); PG.clipTitle = bl[0] && bl[0].title; toast("Copied " + PG.clip.length + " drill(s). Use paste on another day."); render(); return; }
+      if((a = t.closest("[data-paste]"))){ pgPaste(a.getAttribute("data-paste")); return; }
+      if((a = t.closest("[data-clear]"))){ var ck = a.getAttribute("data-clear"), rm = pgBlocks(ck).filter(function(b){ return !pgLocked(b); }); ask("Remove " + rm.length + " session(s) on " + ck + " for " + nameOf(PG.ath) + "?", function(){ pgRun(async function(){ await api.deleteAssignments(rm.map(function(b){ return b.id; })); S.assignments = S.assignments.filter(function(x){ return !rm.some(function(r){ return r.id === x.id; }); }); PG.sel = null; toast("Removed"); }); }, "Remove", true); return; }
+      if((a = t.closest("[data-repeat]"))){
+        var k0 = a.getAttribute("data-repeat"), jobs = [], i;
+        for(i = 0; i < 7; i++){ var kd = pgDateKey(H.addDays(parseD(k0), i)); pgBlocks(kd).forEach(function(b){ jobs.push({ to: pgDateKey(H.addDays(parseD(kd), 7)), steps: b.steps.map(pgStep), title: b.title }); }); }
+        if(!jobs.length){ toast("Nothing to repeat this week", true); return; }
+        pgRun(async function(){ var done = 0; for(var j = 0; j < jobs.length; j++){ if(await pgAdd(jobs[j].to, jobs[j].steps, null, jobs[j].title)) done += jobs[j].steps.length; } toast("Copied " + done + " drill(s) to next week"); }); return;
+      }
+      if((a = t.closest("[data-card]"))){ var p = a.getAttribute("data-card").split("|"); PG.sel = { aid: p[0], i: +p[1] }; var ba = S.assignments.filter(function(x){ return x.id === p[0]; })[0]; PG.selDay = ba ? ba.session_date : ""; render(); return; }
+      if((a = t.closest("[data-arm]"))){ PG.armed = PG.armed === a.getAttribute("data-arm") ? "" : a.getAttribute("data-arm"); render(); return; }
+      if((a = t.closest("[data-day]"))){
+        var dk = a.getAttribute("data-day"); PG.selDay = dk; PG.sel = null;
+        if(PG.armed){ var dr = PG.armed; pgRun(async function(){ await pgAdd(dk, [{ drill: dr, settings: {} }]); }); return; }
+        render(); return;
+      }
+      var id = t.id; if(!id) return;
+      if(id === "pgPv"){ PG.m--; if(PG.m < 0){ PG.m = 11; PG.y--; } render(); return; }
+      if(id === "pgNx"){ PG.m++; if(PG.m > 11){ PG.m = 0; PG.y++; } render(); return; }
+      if(id === "pgTd"){ var n = new Date(); PG.y = n.getFullYear(); PG.m = n.getMonth(); render(); return; }
+      if(id === "pgCopyProg"){ pgCopyProgram(); return; }
+      var f = pgFind(PG.sel); if(!f) return;
+      if(id === "pgDup"){ pgRun(async function(){ var st = f.a.steps.slice(); st.splice(PG.sel.i + 1, 0, pgStep(f.st)); await pgSave(f.a, st); }); }
+      if(id === "pgCp1"){ PG.clip = [pgStep(f.st)]; PG.clipTitle = f.a.title; toast("Copied. Select a day and press paste, or Ctrl+V."); render(); }
+      if(id === "pgRst"){ pgRun(async function(){ var st = f.a.steps.slice(); st[PG.sel.i] = { drill: f.st.drill, settings: {} }; await pgSave(f.a, st); }); }
+      if(id === "pgRm"){ pgRun(async function(){ var st = f.a.steps.slice(); st.splice(PG.sel.i, 1); await pgSave(f.a, st); PG.sel = null; }); }
+      if(id === "pgAll"){ pgRun(async function(){ var n2 = 0, src = f.st; for(var x = 0; x < S.assignments.length; x++){ var b = S.assignments[x]; if(b.athlete_id !== PG.ath || !b.active || !b.session_date || b.session_date < C.dateStr() || pgLocked(b)) continue; var ch = false, st = b.steps.map(function(s){ if(s.drill === src.drill){ ch = true; n2++; return pgStep(src); } return s; }); if(ch) await pgSave(b, st); } toast("Applied to " + n2 + " session(s)"); }); }
+      if(id === "pgRamp"){
+        var lo = pgLvOpt(f.st.drill), vals = lo[3].map(function(x){ return String(x[0]); }), s0 = vals.indexOf($("pgRS").value), step = +$("pgRT").value;
+        pgRun(async function(){
+          var list = S.assignments.filter(function(b){ return b.athlete_id === PG.ath && b.active && b.session_date && b.session_date >= C.dateStr() && !pgLocked(b); }).sort(function(x, y){ return x.session_date < y.session_date ? -1 : 1; }), n3 = 0;
+          for(var x = 0; x < list.length; x++){ var b = list[x], ch = false, st = b.steps.map(function(s){ if(s.drill !== f.st.drill) return s; ch = true; var nv = vals[Math.min(vals.length - 1, s0 + step * n3)]; n3++; var o = pgStep(s); if(nv === String(lo[2])) delete o.settings[lo[0]]; else o.settings[lo[0]] = nv; o.carry = "pin"; return o; }); if(ch) await pgSave(b, st); }
+          toast("Level ramp applied to " + n3 + " session(s)");
+        });
+      }
+    };
+    v.oninput = function(e){
+      var t = e.target;
+      if(t.id === "pgQ"){ PG.q = t.value; var pos = t.selectionStart; render(); var q = $("pgQ"); if(q){ q.focus(); q.setSelectionRange(pos, pos); } }
+    };
+    v.onchange = function(e){
+      var t = e.target;
+      if(t.id === "pgAth"){ PG.ath = t.value; PG.sel = null; PG.selDay = ""; render(); return; }
+      if(t.hasAttribute("data-btitle") || t.hasAttribute("data-bnote")){
+        var bid = t.getAttribute("data-btitle") || t.getAttribute("data-bnote"), b = S.assignments.filter(function(x){ return x.id === bid; })[0]; if(!b) return;
+        var fld = t.hasAttribute("data-btitle") ? { title: (t.value.trim() || "Session") } : { note: t.value.trim() || null };
+        pgRun(async function(){ await api.updateAssignment(b.id, fld); Object.keys(fld).forEach(function(k){ b[k] = fld[k]; }); toast("Saved"); }); return;
+      }
+      var f = pgFind(PG.sel); if(!f) return;
+      if(t.hasAttribute("data-pcarry")){ pgRun(async function(){ var st = f.a.steps.slice(), o = pgStep(f.st); if(t.value === "pin") o.carry = "pin"; else delete o.carry; st[PG.sel.i] = o; await pgSave(f.a, st); }); return; }
+      if(t.hasAttribute("data-popt")){
+        var oid = t.getAttribute("data-popt"), o2 = pgOpts(f.st.drill).filter(function(x){ return x[0] === oid; })[0];
+        pgRun(async function(){ var st = f.a.steps.slice(), o = pgStep(f.st); if(String(t.value) === String(o2[2])) delete o.settings[oid]; else o.settings[oid] = t.value; st[PG.sel.i] = o; await pgSave(f.a, st); });
+      }
+    };
+    v.ondragstart = function(e){ var d = e.target.closest("[data-drag]"); if(!d) return; pgDrag = d.getAttribute("data-drag"); e.dataTransfer.setData("text/plain", pgDrag); e.dataTransfer.effectAllowed = "copyMove"; };
+    v.ondragover = function(e){
+      var day = e.target.closest("[data-day]"); if(!day || day.classList.contains("past")) return; e.preventDefault();
+      e.dataTransfer.dropEffect = (pgDrag && pgDrag.indexOf("card:") === 0 && !(e.ctrlKey || e.altKey)) ? "move" : "copy";
+      pgClear(); day.classList.add("pgover"); var cd = e.target.closest("[data-card]"); if(cd && !cd.classList.contains("lock")) cd.classList.add("pgbefore");
+    };
+    v.ondragleave = function(e){ if(!e.relatedTarget || !v.contains(e.relatedTarget)) pgClear(); };
+    v.ondragend = function(){ pgDrag = null; pgClear(); };
+    v.ondrop = function(e){
+      var day = e.target.closest("[data-day]"); if(!day || !pgDrag || day.classList.contains("past")) return; e.preventDefault();
+      var k = day.getAttribute("data-day"), cd = e.target.closest("[data-card]"), bf = null, kind = pgDrag.split(":")[0], rest = pgDrag.slice(kind.length + 1), copy = e.ctrlKey || e.altKey;
+      if(cd && !cd.classList.contains("lock")){ var bp = cd.getAttribute("data-card").split("|"); bf = { aid: bp[0], i: +bp[1] }; }
+      pgDrag = null; PG.selDay = k; pgClear();
+      pgRun(async function(){
+        if(kind === "lib"){ await pgAdd(k, [{ drill: rest, settings: {} }], bf); }
+        else if(kind === "wk"){ var w = S.workouts.filter(function(x){ return x.id === rest; })[0]; if(w) await pgAdd(k, (w.steps || []).map(pgStep), null, w.name); }
+        else if(kind === "card"){
+          var q = rest.split("|"), src = S.assignments.filter(function(x){ return x.id === q[0]; })[0], si = +q[1]; if(!src || !src.steps[si]) return;
+          if(pgLocked(src) && !copy){ toast("That session has been started, so it can only be copied (hold Ctrl).", true); return; }
+          var step = pgStep(src.steps[si]);
+          if(!copy && bf && bf.aid === src.id){   // reorder inside one session
+            var st = src.steps.slice(); st.splice(si, 1); var idx = bf.i > si ? bf.i - 1 : bf.i; if(idx === si) return; st.splice(idx, 0, step); await pgSave(src, st); return;
+          }
+          if(!copy && bf && bf.aid === src.id && bf.i === si) return;
+          if(await pgAdd(k, [step], bf)){ if(!copy){ var cur2 = S.assignments.filter(function(x){ return x.id === src.id; })[0]; if(cur2){ var st2 = cur2.steps.slice(); st2.splice(si, 1); await pgSave(cur2, st2); } } }
+          PG.sel = null;
+        }
+      });
+    };
+    if(!pgKeys){
+      pgKeys = true;
+      document.addEventListener("keydown", function(e){
+        if(S.tab !== "programs" || document.querySelector(".modalbg")) return;
+        var tg = e.target.tagName; if(tg === "INPUT" || tg === "SELECT" || tg === "TEXTAREA") return;
+        var f = pgFind(PG.sel);
+        if(e.key === "Escape"){ PG.armed = ""; render(); }
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c"){
+          if(f){ PG.clip = [pgStep(f.st)]; PG.clipTitle = f.a.title; toast("Copied 1 drill"); }
+          else if(PG.selDay){ var bl = pgBlocks(PG.selDay); PG.clip = []; bl.forEach(function(b){ b.steps.forEach(function(s){ PG.clip.push(pgStep(s)); }); }); PG.clipTitle = bl[0] && bl[0].title; if(PG.clip.length) toast("Copied the day"); }
+          render();
+        }
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v"){ if(PG.selDay){ e.preventDefault(); pgPaste(PG.selDay); } else toast("Select a day first", true); }
+        if((e.key === "Delete" || e.key === "Backspace") && f && !pgLocked(f.a) && f.a.session_date >= C.dateStr()){ e.preventDefault(); pgRun(async function(){ var st = f.a.steps.slice(); st.splice(PG.sel.i, 1); await pgSave(f.a, st); PG.sel = null; }); }
+      });
+    }
+  }
+  function pgCopyProgram(){
+    var el = eligible().filter(function(a){ return a.id !== PG.ath; });
+    modal("<h2 style='margin-top:0'>Copy a program</h2><p class='dim small'>Copies every upcoming session from another athlete onto " + esc(nameOf(PG.ath)) + ", shifted so the first one lands on the date you choose. Drills are added to any session already on those days. You can then tailor each drill.</p>" +
+      "<label for='cpFrom'>Copy from</label><select id='cpFrom'>" + el.map(function(a){ return "<option value='" + a.id + "'>" + esc(a.name) + "</option>"; }).join("") + "</select><label for='cpStart'>First session on</label><input id='cpStart' type='date' value='" + C.dateStr() + "'><div class='err' id='cpErr'></div><div class='row' style='justify-content:flex-end;margin-top:10px'><button class='btn ghost' data-no>Cancel</button><button class='btn' data-yes>Copy</button></div>", function(m, close){
+      m.querySelector("[data-no]").onclick = close;
+      m.querySelector("[data-yes]").onclick = function(){
+        var from = m.querySelector("#cpFrom").value, start = m.querySelector("#cpStart").value, tk = C.dateStr();
+        if(!start || start < tk){ m.querySelector("#cpErr").textContent = "Pick today or a later date."; return; }
+        var src = S.assignments.filter(function(a){ return a.athlete_id === from && a.active && a.session_date && a.session_date >= tk; }).sort(function(x, y){ return x.session_date < y.session_date ? -1 : 1; });
+        if(!src.length){ m.querySelector("#cpErr").textContent = "That athlete has no upcoming sessions."; return; }
+        var off = Math.round((parseD(start) - parseD(src[0].session_date)) / 86400000);
+        close();
+        pgRun(async function(){ for(var i = 0; i < src.length; i++){ var b = src[i], dk = pgDateKey(H.addDays(parseD(b.session_date), off)); await pgAdd(dk, b.steps.map(pgStep), null, b.title); } toast("Copied " + src.length + " session(s). Now tailor each drill."); });
+      };
+    });
+  }
+
+  /* ---------- results ---------- */
+  function filtered(){
+    var f = S.rf, from = f.from ? new Date(f.from + "T00:00:00") : null, to = f.to ? new Date(f.to + "T23:59:59") : null;
+    return S.results.filter(function(r){
+      if(f.athlete && r.athlete_id !== f.athlete) return false;
+      if(f.drill && r.drill !== f.drill) return false;
+      var d = new Date(r.created_at); if(from && d < from) return false; if(to && d > to) return false;
+      return true;
+    });
+  }
+  function extrasText(p){
+    var e = (p && p.extras) || {}, out = [];
+    Object.keys(e).filter(function(k){ return !/^rt(MeanMs|SdMs|N|Kind)$/.test(k); }).slice(0, 6).forEach(function(k){ var v = e[k]; if(v === null || v === undefined || typeof v === "object") return; out.push(k + ": " + v); });
+    return out.join(" · ");
+  }
+  function timeText(p){
+    var e = (p && p.extras) || {}; if(e.rtMeanMs === undefined || e.rtMeanMs === null) return "";
+    var big = e.rtMeanMs >= 2000;
+    return "<b>" + esc(H.fmtMs(e.rtMeanMs, big)) + "</b>" + (e.rtSdMs !== null && e.rtSdMs !== undefined ? " ± " + esc(H.fmtMs(e.rtSdMs, big)) : "") + "<div class='dim small'>" + esc(H.kindLabel(e.rtKind).toLowerCase()) + "</div>";
+  }
+  function viewResults(v){
+    var f = S.rf, rows = filtered();
+    var used = {}; S.results.forEach(function(r){ if(!f.athlete || r.athlete_id === f.athlete) used[r.drill] = 1; });
+    var withAcc = {}; S.results.forEach(function(r){ if((!f.athlete || r.athlete_id === f.athlete) && r.payload && r.payload.accuracy !== null && r.payload.accuracy !== undefined) withAcc[r.drill] = (withAcc[r.drill] || 0) + 1; });
+    var mostRun = Object.keys(withAcc).sort(function(a, b){ return withAcc[b] - withAcc[a]; })[0];
+    var h = "<div class='panel'><div class='grid'><div><label for='rA'>Athlete</label><select id='rA'><option value=''>All</option>" + S.athletes.map(function(a){ return "<option value='" + a.id + "'" + (f.athlete === a.id ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") + "</select></div>" +
+      "<div><label for='rD'>Drill</label><select id='rD'><option value=''>All</option>" + Object.keys(used).map(function(d){ return "<option value='" + esc(d) + "'" + (f.drill === d ? " selected" : "") + ">" + esc(dName(d)) + "</option>"; }).join("") + "</select></div>" +
+      "<div><label for='rF'>From</label><input id='rF' type='date' value='" + esc(f.from) + "'></div><div><label for='rT'>To</label><input id='rT' type='date' value='" + esc(f.to) + "'></div></div>" +
+      "<div class='row' style='margin-top:10px'><b>" + rows.length + "</b> result(s)<button class='btn ghost sm' id='rX'>Download summary CSV</button><button class='btn ghost sm' id='rXT'>Download round-by-round CSV</button><span class='dim small'>Both follow the filters above.</span></div></div>";
+    if(f.athlete){
+      var gd = (f.drill && withAcc[f.drill]) ? f.drill : mostRun;
+      var gRows = S.results.filter(function(r){ return r.athlete_id === f.athlete && r.drill === gd && r.payload && r.payload.accuracy !== null && r.payload.accuracy !== undefined; }).slice().reverse().slice(-60);
+      h += "<div class='panel'><h3 style='margin-top:0'>" + esc(nameOf(f.athlete)) + (gd ? " &middot; " + esc(dName(gd)) : "") + " &middot; run by run</h3>" + (gd ? H.dualChart(gRows, { showHz: true }) : "<p class='dim small'>No drill with an accuracy score yet.</p>") + "</div>";
+      if(!S.cy.y){ var n = new Date(); S.cy.y = n.getFullYear(); S.cy.m = n.getMonth(); }
+      var mine = S.results.filter(function(r){ return r.athlete_id === f.athlete; });
+      h += "<div class='panel'><h3 style='margin-top:0'>" + esc(nameOf(f.athlete)) + " &middot; all drills across the month</h3><div class='row' style='justify-content:space-between;margin-bottom:8px'><button class='btn ghost sm' id='ypm' aria-label='Previous month'>&larr;</button><b>" + esc(H.monthName(S.cy.y, S.cy.m)) + "</b><button class='btn ghost sm' id='ynm' aria-label='Next month'>&rarr;</button></div>" + H.cycleChart(mine, S.cy.y, S.cy.m, dName) + H.cycleTable(mine, S.cy.y, S.cy.m, dName) + "</div>";
+    } else h += "<div class='panel dim'>Pick an athlete above to see their graphs.</div>";
+    if(!rows.length) h += "<div class='panel dim'>No results match. Results appear here when athletes finish drills.</div>";
+    else {
+      h += "<div class='panel scroll'><table><thead><tr><th>When</th><th>Athlete</th><th>Drill</th><th>Session</th><th>Level</th><th>Result</th><th>Time (average ± spread)</th><th>Other numbers</th><th>Device</th><th></th></tr></thead><tbody>";
+      rows.slice(0, f.limit).forEach(function(r){
+        var p = r.payload || {}, asg = S.assignments.filter(function(a){ return a.id === r.assignment_id; })[0], m = r.meta || {};
+        h += "<tr><td class='dim' style='white-space:nowrap'>" + esc(fmtDT(r.created_at)) + "</td><td>" + esc(nameOf(r.athlete_id)) + "</td><td>" + esc(dName(r.drill)) + "</td><td class='dim'>" + esc(asg ? asg.title + (asg.session_date ? " (" + asg.session_date + ")" : "") : "") + "</td><td>" + esc(p.level === undefined ? "" : p.level) + (p.levelLabel ? "<div class='dim small'>" + esc(p.levelLabel) + "</div>" : "") + (p.level2 !== undefined && p.level2 !== null ? "<div style='margin-top:4px'>" + esc(p.level2) + "</div>" + (p.level2Label ? "<div class='dim small'>" + esc(p.level2Label) + "</div>" : "") : "") + "</td><td>" + (p.accuracy !== null && p.accuracy !== undefined ? esc(p.accuracy) + "%" : "") + (p.accuracyLabel ? "<div class='dim small'>" + esc(p.accuracyLabel) + "</div>" : "") + (p.accuracy2 !== undefined && p.accuracy2 !== null ? "<div style='margin-top:4px'>" + esc(p.accuracy2) + "%</div>" + (p.accuracy2Label ? "<div class='dim small'>" + esc(p.accuracy2Label) + "</div>" : "") : "") + "</td><td>" + timeText(p) + "</td><td class='dim small'>" + esc(extrasText(p)) + "</td><td class='dim small'>" + esc((m.hz ? m.hz + " Hz · " : "") + (m.win || "")) + "</td><td><button class='btn ghost sm' data-rr='" + r.id + "'>Delete</button></td></tr>";
+      });
+      h += "</tbody></table>" + (rows.length > f.limit ? "<div style='margin-top:8px'><button class='btn ghost sm' id='more'>Show more</button></div>" : "") + "</div>";
+    }
+    v.innerHTML = h;
+    $("rA").onchange = function(){ f.athlete = this.value; f.drill = ""; f.limit = 150; render(); };
+    $("rD").onchange = function(){ f.drill = this.value; f.limit = 150; render(); };
+    $("rF").onchange = function(){ f.from = this.value; render(); }; $("rT").onchange = function(){ f.to = this.value; render(); };
+    var more = $("more"); if(more) more.onclick = function(){ f.limit += 300; render(); };
+    var ypm = $("ypm"); if(ypm){ ypm.onclick = function(){ S.cy.m--; if(S.cy.m < 0){ S.cy.m = 11; S.cy.y--; } render(); }; $("ynm").onclick = function(){ S.cy.m++; if(S.cy.m > 11){ S.cy.m = 0; S.cy.y++; } render(); }; }
+    function cell(v){ return (v !== null && typeof v === "object") ? JSON.stringify(v) : v; }
+    function sessOf(r){ return S.assignments.filter(function(a){ return a.id === r.assignment_id; })[0]; }
+    $("rX").onclick = function(){
+      var xKeys = [];
+      rows.forEach(function(r){ var x = (r.payload && r.payload.extras) || {}; Object.keys(x).forEach(function(k){ if(!/^rt(MeanMs|SdMs|N|Kind)$/.test(k) && xKeys.indexOf(k) < 0) xKeys.push(k); }); });
+      var out = [["when", "athlete", "drill", "session", "session_date", "step", "level", "level_label", "accuracy", "accuracy_label", "level_2", "level_2_label", "accuracy_2", "accuracy_2_label", "time_mean_ms", "time_spread_ms", "time_kind", "time_n"].concat(xKeys.map(function(k){ return "x_" + k; })).concat(["refresh_hz", "screen", "window", "seconds", "settings_json", "result_id"])];
+      rows.slice().reverse().forEach(function(r){
+        var p = r.payload || {}, m = r.meta || {}, x = p.extras || {}, asg = sessOf(r);
+        out.push([r.created_at, nameOf(r.athlete_id), dName(r.drill), asg ? asg.title : "", asg ? asg.session_date : "", r.step, p.level, p.levelLabel, p.accuracy, p.accuracyLabel, p.level2, p.level2Label, p.accuracy2, p.accuracy2Label, x.rtMeanMs, x.rtSdMs, x.rtKind, x.rtN].concat(xKeys.map(function(k){ return cell(x[k]); })).concat([m.hz, m.screen, m.win, m.sec, JSON.stringify(m.settings || {}), r.id]));
+      });
+      download("bpny-results-" + C.dateStr() + ".csv", csv(out), "text/csv");
+    };
+    $("rXT").onclick = async function(){
+      var btn = this; btn.disabled = true; var old = btn.textContent; btn.textContent = "Preparing...";
+      try{
+        var ids = rows.map(function(r){ return r.id; }), tr = ids.length ? await api.resultTrials(ids) : {};
+        var keys = [], n = 0, body = [], missing = 0;
+        rows.slice().reverse().forEach(function(r){
+          var t = tr[r.id] || (r.payload && r.payload.trials);      // results saved before the 4-trials.sql update keep trials inside the payload
+          if(!Array.isArray(t) || !t.length){ missing++; return; }
+          var asg = sessOf(r), m = r.meta || {};
+          t.forEach(function(row){ Object.keys(row).forEach(function(k){ if(keys.indexOf(k) < 0) keys.push(k); }); });
+          body.push({ r: r, t: t, asg: asg, m: m });
+        });
+        var MS = { "stop-and-go": 1, "hockey-pass-or-hold": 1, "saccade-trainer": 1, "peripheral-trainer": 1, "saccade-sequence-memory": 1, "hockey-pass-or-hold-3d": 1, "hockey-whos-open-3d": 1 };   // these drills record times in milliseconds; the others record seconds
+        var out = [["when", "athlete", "drill", "session", "session_date", "refresh_hz", "time_unit_for_rt_fields", "result_id"].concat(keys)];
+        body.forEach(function(b){ b.t.forEach(function(row){ n++; out.push([b.r.created_at, nameOf(b.r.athlete_id), dName(b.r.drill), b.asg ? b.asg.title : "", b.asg ? b.asg.session_date : "", b.m.hz, MS[b.r.drill] ? "milliseconds" : "seconds", b.r.id].concat(keys.map(function(k){ return row[k]; }))); }); });
+        if(!n){ toast("No round-by-round data in these results. It is recorded for drills finished after this update.", true); }
+        else { download("bpny-rounds-" + C.dateStr() + ".csv", csv(out), "text/csv"); toast(n + " rows from " + body.length + " result(s)" + (missing ? "; " + missing + " older result(s) have no round data" : "")); }
+      }catch(e){ fail(e); }
+      btn.disabled = false; btn.textContent = old;
+    };
+    Array.prototype.forEach.call(v.querySelectorAll("[data-rr]"), function(b){ b.onclick = function(){ ask("Delete this one result? (This can lower a streak if it was part of a scheduled session.)", async function(){ try{ await api.deleteResult(b.getAttribute("data-rr")); await refresh(); render(); }catch(e){ fail(e); } }, "Delete", true); }; });
+  }
+
+  /* ---------- baseline retest comparison ---------- */
+  function viewBaselines(v){
+    var ids = {}; S.results.forEach(function(r){ if(r.drill === "baseline-battery") ids[r.athlete_id] = 1; });
+    var list = S.athletes.filter(function(a){ return ids[a.id]; });
+    if(!S.bl) S.bl = { athlete: "" };
+    if(!S.bl.athlete || !ids[S.bl.athlete]) S.bl.athlete = list.length ? list[0].id : "";
+    var h = "<h2 style='margin-top:0'>Baseline retests</h2><p class='dim small' style='margin-top:0'>Each time an athlete retakes the Baseline Battery, the newest scores are compared with the previous test and with the first test. Staircase and fixed-difficulty versions are never mixed. A single change can be normal day-to-day variation, so look at the trend over several retests.</p>";
+    if(!list.length){ v.innerHTML = h + "<div class='panel dim'>No Baseline Battery results yet.</div>"; return; }
+    h += "<div class='row'><label for='blA' class='dim small'>Athlete</label><select id='blA'>" + list.map(function(a){ return "<option value='" + esc(a.id) + "'" + (a.id === S.bl.athlete ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") + "</select><button class='btn ghost small' id='blCsv'>Download CSV</button></div>";
+    var rows = S.results.filter(function(r){ return r.drill === "baseline-battery" && r.athlete_id === S.bl.athlete; }).sort(function(a, b){ return a.created_at < b.created_at ? -1 : 1; });
+    var gs = C.baselineGroups(rows);
+    function fv(x, u){ if(x === null || x === undefined) return "-"; var n = Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10; return n + (u ? " " + u : ""); }
+    var word = { better: "<span style='color:var(--good)'>&#9650; better</span>", worse: "<span style='color:var(--bad)'>&#9660; worse</span>", same: "<span class='dim'>&#9644; same</span>" };
+    var csvRows = [["athlete", "version", "test", "measure", "unit", "tests_taken", "first", "previous", "latest", "vs_previous", "vs_first"]];
+    gs.forEach(function(g){
+      h += "<div class='panel scroll'><h3 style='margin-top:0'>" + (g.method === "stair" ? "Staircase version" : "Fixed-difficulty version") + (g.mode === "short" ? " (short)" : "") + " &middot; " + g.n + " test" + (g.n === 1 ? "" : "s") + " &middot; latest " + esc(fmtDT(g.latestAt)) + "</h3>";
+      var tests = {}, order = []; g.metrics.forEach(function(m){ if(!tests[m.test]){ tests[m.test] = []; order.push(m.test); } tests[m.test].push(m); });
+      if(g.n < 2) h += "<p class='dim small'>Only one test so far, nothing to compare yet.</p>";
+      else h += "<table><thead><tr><th>Measure</th><th>Latest</th><th>Previous</th><th>vs previous</th><th>First</th><th>vs first</th></tr></thead><tbody>" + order.map(function(t){
+        return "<tr><td colspan='6' style='background:var(--panel2)'><b>" + esc(t) + "</b></td></tr>" + tests[t].filter(function(m){ return m.n > 1; }).map(function(m){
+          return "<tr><td>" + esc(m.label) + "</td><td><b>" + esc(fv(m.latest, m.unit)) + "</b></td><td>" + esc(fv(m.prev, m.unit)) + "</td><td>" + word[m.vsPrev] + "</td><td>" + esc(m.first === null ? "-" : fv(m.first, m.unit)) + "</td><td>" + (m.first === null ? "" : word[m.vsFirst]) + "</td></tr>";
+        }).join("");
+      }).join("") + "</tbody></table>";
+      h += "</div>";
+      g.metrics.forEach(function(m){ csvRows.push([nameOf(S.bl.athlete), g.method + (g.mode === "short" ? "-short" : ""), m.test, m.label, m.unit, m.n, m.first === null ? "" : m.first, m.prev === null ? "" : m.prev, m.latest, m.vsPrev || "", m.first === null ? "" : m.vsFirst]); });
+    });
+    v.innerHTML = h;
+    $("blA").onchange = function(){ S.bl.athlete = this.value; render(); };
+    $("blCsv").onclick = function(){ download("baseline-comparison-" + nameOf(S.bl.athlete).replace(/[^a-z0-9]+/gi, "-") + ".csv", csv(csvRows), "text/csv"); };
+  }
+
+  /* ---------- streaks and rewards ---------- */
+  function viewStreaks(v){
+    var byAth = {}; S.badges.forEach(function(b){ (byAth[b.athlete_id] = byAth[b.athlete_id] || []).push(b); });
+    var last = {}; S.results.forEach(function(r){ if(!last[r.athlete_id] || r.created_at > last[r.athlete_id]) last[r.athlete_id] = r.created_at; });
+    var h = "<h2 style='margin-top:0'>Streaks &amp; rewards</h2><div class='grid'><div class='panel'><b>How streaks work (fixed rules)</b><ul style='margin:8px 0 0;padding-left:18px' class='small'><li>Only days with a scheduled session count. Rest days never hurt.</li><li>Streak % = sessions finished &divide; sessions scheduled, over the last 28 days. It never resets to zero.</li><li>A session counts as finished only when every drill in it has a saved result.</li><li>Today's session counts once it is finished.</li><li>Athletes see their own streak and badges only. You see everyone here.</li></ul></div>" +
+      "<div class='panel'><b>Badges and your rewards</b><p class='dim small' style='margin:4px 0 10px'>The reward text is optional and is yours to give. It is shown to athletes next to the badge. The app only records that a badge was earned.</p>" +
+      H.BADGES.map(function(b){ return "<div class='rewrow'><div class='ic'>" + b.icon + "</div><div style='flex:1'><div class='small'><b>" + esc(b.name) + "</b> <span class='dim'>" + esc(b.how) + "</span></div><input type='text' data-rew='" + b.key + "' maxlength='200' placeholder='Reward (optional), for example: team shirt' value='" + esc(S.rewards[b.key] || "") + "'></div></div>"; }).join("") + "</div></div>";
+    h += "<div class='panel scroll'><b>Who has what</b><table style='margin-top:8px'><thead><tr><th>Athlete</th><th>4-week streak</th><th>Sessions done</th><th>Badges</th><th>Rewards to give</th><th>Last result</th></tr></thead><tbody>";
+    S.athletes.forEach(function(a){
+      var st = streakOf(a.id), s = st && st.streak || {}, bs = byAth[a.id] || [];
+      h += "<tr><td><b>" + esc(a.name) + "</b>" + (a.active ? "" : " <span class='tag'>Off</span>") + "</td><td>" + (s.pct === null || s.pct === undefined ? "<span class='dim'>nothing scheduled</span>" : "<b>" + esc(s.pct) + "%</b> <span class='dim small'>" + esc(s.done) + " of " + esc(s.sched) + "</span>") + "</td><td>" + esc(st ? st.total_done : 0) + "</td><td>" +
+        (bs.length ? bs.map(function(b){ var d = H.badgeByKey(b.badge_key); return "<span class='badgeico' title='" + esc(d ? d.name : b.badge_key) + "'>" + (d ? d.icon : "") + "</span>"; }).join(" ") : "<span class='dim'>none yet</span>") + "</td><td>" +
+        bs.filter(function(b){ return (S.rewards[b.badge_key] || "").trim(); }).map(function(b){ var d = H.badgeByKey(b.badge_key); return "<label class='chk small'><input type='checkbox' data-give='" + a.id + "|" + b.badge_key + "'" + (b.reward_given ? " checked" : "") + "> " + (d ? d.icon : "") + " " + esc(S.rewards[b.badge_key]) + "</label>"; }).join("") + "</td><td class='dim'>" + esc(fmtDT(last[a.id])) + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+    v.innerHTML = h;
+    Array.prototype.forEach.call(v.querySelectorAll("[data-rew]"), function(inp){ inp.onchange = async function(){ try{ await api.setReward(inp.getAttribute("data-rew"), inp.value.trim()); S.rewards[inp.getAttribute("data-rew")] = inp.value.trim(); toast("Saved"); viewStreaks(v); }catch(e){ fail(e); } }; });
+    Array.prototype.forEach.call(v.querySelectorAll("[data-give]"), function(c){ c.onchange = async function(){ var p = c.getAttribute("data-give").split("|"); try{ await api.markReward(p[0], p[1], c.checked); S.badges.forEach(function(b){ if(b.athlete_id === p[0] && b.badge_key === p[1]) b.reward_given = c.checked; }); toast(c.checked ? "Marked as given" : "Marked as not given"); }catch(e){ c.checked = !c.checked; fail(e); } }; });
+  }
+
+  /* ---------- setup check + backup ---------- */
+  function viewCheck(v){
+    v.innerHTML = "<div class='panel'><h2 style='margin-top:0'>Setup check</h2><p class='dim'>Runs a few quick tests against your Supabase project and tells you what to fix. It makes a temporary anonymous sign-in, like an athlete's browser, and does not create any athlete.</p><button class='btn' id='run'>Run check</button><div id='out' style='margin-top:12px'></div></div>" +
+      "<div class='panel'><h2 style='margin-top:0'>Backup</h2><p class='dim'>Download everything (athletes without codes, workouts, scheduled sessions, results, badges) as one file. Do this regularly and before deleting anything. Keep it somewhere private: it contains athletes' names.</p><button class='btn ghost' id='bk'>Download backup (JSON)</button></div>";
+    $("bk").onclick = async function(){
+      var btn = this; btn.disabled = true; var old = btn.textContent; btn.textContent = "Preparing...";
+      try{
+        var tr = S.results.length ? await api.resultTrials(S.results.map(function(r){ return r.id; })) : {};
+        var res = S.results.map(function(r){ var c = Object.assign({}, r); if(tr[r.id]) c.trials = tr[r.id]; return c; });
+        var data = { exported: new Date().toISOString(), athletes: S.athletes.map(function(a){ var c = Object.assign({}, a); delete c.code_hash; return c; }), workouts: S.workouts, assignments: S.assignments, results: res, badges: S.badges, rewards: S.rewards };
+        download("bpny-backup-" + C.dateStr() + ".json", JSON.stringify(data, null, 1), "application/json");
+      }catch(e){ fail(e); }
+      btn.disabled = false; btn.textContent = old;
+    };
+    $("run").onclick = async function(){
+      var out = $("out"), lines = []; this.disabled = true; out.innerHTML = "<span class='dim'>Running...</span>";
+      function add(ok, text, fix){ lines.push("<div style='margin:6px 0'>" + (ok ? "<span class='tag ok'>OK</span>" : "<span class='tag no'>FIX</span>") + " " + esc(text) + (!ok && fix ? "<div class='dim small' style='margin-left:46px'>" + esc(fix) + "</div>" : "") + "</div>"); out.innerHTML = lines.join(""); }
+      try{
+        add(true, "Config is filled in and the page can talk to Supabase.");
+        var adm = await api.isAdmin(); add(adm, "You are logged in as an admin.", "Run setup/2-make-me-admin.sql with your email.");
+        try{ var a = await api.listAthletes(); add(true, "Admin can read the athletes table (" + a.length + " row(s))."); }catch(e){ add(false, "Could not read athletes: " + e.message, "Run setup/1-schema.sql."); }
+        try{ var w = await api.listWorkouts(); await api.listBadges(); await api.streaks(C.dateStr()); add(true, "Calendar, streak and rewards update is installed (" + w.length + " saved workout(s))."); }
+        catch(e){ add(false, "Calendar/streak update is missing or broken: " + e.message, "Run setup/3-schedule-streaks.sql in the Supabase SQL Editor (it is safe to run again)."); }
+        try{ await api.trialsInstalled(); add(true, "Round-by-round storage is installed."); }
+        catch(e){ add(false, "Round-by-round storage is missing: " + e.message, "Run setup/4-trials.sql in the Supabase SQL Editor (safe to run again). Until then, round data is kept inside each result and still downloads."); }
+        if(api.athleteProbe){
+          var p = await api.athleteProbe();
+          add(p.anon === "ok", "Athlete-style anonymous sign-in: " + p.anon, "In Supabase > Authentication > Sign In / Providers, turn on 'Allow anonymous sign-ins'.");
+          if(p.anon === "ok"){
+            add(/^ok|blocked/.test(p.profile) && p.profile.indexOf("FAIL") < 0, "Athlete function my_profile: " + p.profile, "Run setup/1-schema.sql again.");
+            if(p.progress !== undefined) add(String(p.progress).indexOf("FAIL") < 0, "Athlete function my_progress: " + p.progress, "Run setup/3-schedule-streaks.sql.");
+            add(p.readAthletes.indexOf("PROBLEM") < 0, "Athlete cannot read the athletes table: " + p.readAthletes, "Security rules are missing. Run setup/1-schema.sql again before using this with real athletes.");
+            add(p.readResults.indexOf("PROBLEM") < 0, "Athlete cannot read the results table: " + p.readResults, "Security rules are missing. Run setup/1-schema.sql again before using this with real athletes.");
+            if(p.readWorkouts !== undefined) add(p.readWorkouts.indexOf("PROBLEM") < 0 && p.readWorkouts.indexOf("FAIL") < 0, "Athlete cannot read the workouts table: " + p.readWorkouts, "Run setup/3-schedule-streaks.sql (it adds the security rules for the new tables).");
+          }
+        }
+        lines.push("<p class='dim small'>Not tested here: a full athlete login with a real code. Do that yourself once: add a test athlete (with consent), schedule a workout for today, then log in on the athlete page with the code and tap today's session.</p>"); out.innerHTML = lines.join("");
+      }catch(e){ add(false, "Check stopped: " + e.message); }
+      this.disabled = false;
+    };
+  }
+
+  /* ---------- start ---------- */
+  (async function init(){
+    api = C.makeApi("admin");
+    if(!api){ showNotSetUp(); return; }
+    try{
+      if(await api.hasSession() && await api.isAdmin()){ await boot(); return; }
+    }catch(e){}
+    showLogin();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Half-Ice: Remember the Play (prototype)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --accent:#2f86ff; --good:#46c37b; --bad:#e8604c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{max-width:calc(68vh * 104 / 88);margin-left:auto;margin-right:auto;display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600} .hud small{color:var(--muted)}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:calc(68vh * 104 / 88);margin:0 auto}
+  canvas{display:block;width:100%;aspect-ratio:104/88;touch-action:manipulation}
+  .msgbar{min-height:104px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:10px 14px;background:#0f1218;border-top:1px solid var(--line)}
+  .msgbar .txt{font-size:16px;line-height:1.4;white-space:pre-line;text-align:center;max-width:760px}
+  .txt.good{color:var(--good)} .txt.bad{color:var(--bad)}
+  .qbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .qbtns button{min-width:48px;padding:8px 14px;font-size:17px;font-weight:700;border-radius:10px;border:1px solid var(--line);background:#1b2230;color:var(--text);cursor:pointer}
+  .qbtns button:hover{background:#26324a}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.95);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden],.msgbar[hidden],button[hidden],.qbtns[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:640px;width:100%}
+  .card.wide{max-width:900px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;max-width:calc(68vh * 104 / 88);margin-left:auto;margin-right:auto}
+  .box{background:#11151d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .na{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .foot{color:var(--muted);font-size:12px;margin:8px auto 0;max-width:calc(68vh * 104 / 88)}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Half-Ice: Remember the Play <small style="color:var(--muted);font-weight:400">working memory prototype</small></h1>
+  <p class="sub">Overhead half-ice view. Study where the players stand, they disappear, then show where one of them was.</p>
+
+  <div class="hud">
+    <span>Round <b id="hRound">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>Play <b id="hTrial">–</b></span>
+    <span>Players to remember <b id="hSet">–</b></span>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <div class="qbtns" id="qBtns" hidden></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Remember the Play</h2>
+        <p>You have the puck (gold ring). Players skate in and stop. <b>Blue</b> players are your teammates, <b>orange</b> players are defenders, and each has a number. Study where everyone is. Then the players disappear.</p>
+        <p>You will be asked <b>where one player was</b>: click the spot on the ice. At higher levels you will sometimes be asked which teammate was <b>closest to the net</b>: press that teammate's number.</p>
+        <p class="small">Prototype notes: plays are generated by the computer, not taken from real game situations, and this tests remembering positions on an overhead picture, which is not the same as reading a live game. Level settings (how many players, study time, delay and how close a click must be) are my first guesses. Timing runs at about 16 ms steps. Not a medical or diagnostic test.</p>
+        <div class="grid">
+          <div>
+            <label for="optLevel">Starting level</label>
+            <select id="optLevel"></select>
+          </div>
+          <div>
+            <label for="optRounds">Rounds</label>
+            <select id="optRounds"><option value="4">4</option><option value="6" selected>6</option><option value="8">8</option></select>
+          </div>
+          <div>
+            <label for="optTrials">Plays per round</label>
+            <select id="optTrials"><option value="8">8 (shorter)</option><option value="10" selected>10</option><option value="12">12</option></select>
+          </div>
+        </div>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Rink drawn to standard dimensions (200 ft × 85 ft, this view shows one half). Check dimensions and rules for your age group before using it in a program.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: "hockey-remember-the-play", payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  function bpnyHook(){
+    try{
+      var r = G.results, p = r.filter(function(x){ return x.passed; });
+      var n = r.reduce(function(a, x){ return a + x.n; }, 0), right = r.reduce(function(a, x){ return a + x.right; }, 0);
+      bpnyReport(_bpAddTime({ level: _bpMax(p.map(function(x){ return x.level; })), levelLabel: "Top level passed",
+        accuracy: _bpPct(n ? right / n : null), accuracyLabel: "Plays right %",
+        extras: { endLevel: G.level, rounds: r.length, roundsPassed: p.length, biggestSetPassed: _bpMax(p.map(function(x){ return x.set; })) } }, r.reduce(function(a, x){ return a.concat(x.rts || []); }, []), "answer", 1000));
+    }catch(e){}
+  }
+
+  /* ================= SETTINGS (edit these while refining the drill) ================= */
+  var CFG = {
+    TRIALS: 10,
+    PLAY_MIN: 1.0, PLAY_MAX: 1.4,   // seconds the players skate in before they stop
+    MOVE_MIN: 8, MOVE_MAX: 16,      // how far (ft) each player skates in
+    FEEDBACK_SECONDS: 1.8,          // how long the answer stays on screen
+    SEPARATION: 9,                  // minimum ft between any two players (keeps the picture readable)
+    NET: { x: 11, y: 42.5 },
+    CLOSEST_MARGIN: 6,              // the closest teammate to the net must beat the next one by at least this many ft
+    CLOSEST_SHARE: 0.33,            // share of plays that ask the "closest to the net" question, at levels that allow it
+    SLOW_AFTER_MISSES: 2,
+    PASS_ACC: 0.70,                 // a round passes at this share of plays right
+    START_LEVEL: 1, MAX_LEVEL: 8,
+    LEVELS: [   // mates + defs = players to remember; study = seconds to look; delay = seconds of empty ice before the question;
+                // tol = how close (ft) a click must be to count; rel = "closest to the net" questions allowed
+      { mates: 2, defs: 0, study: 4.0, delay: 0, tol: 10, rel: false },
+      { mates: 2, defs: 1, study: 4.0, delay: 1, tol: 10, rel: false },
+      { mates: 3, defs: 1, study: 3.5, delay: 2, tol: 9,  rel: false },
+      { mates: 3, defs: 2, study: 3.0, delay: 2, tol: 9,  rel: false },
+      { mates: 4, defs: 2, study: 3.0, delay: 3, tol: 8,  rel: false },
+      { mates: 4, defs: 3, study: 2.5, delay: 3, tol: 8,  rel: true },
+      { mates: 5, defs: 3, study: 2.5, delay: 4, tol: 7,  rel: true },
+      { mates: 5, defs: 4, study: 2.0, delay: 4, tol: 7,  rel: true }
+    ]
+  };
+  // Rink geometry in feet. x runs from the end boards (0) to the centre line (100); y is across the ice (0 to 85).
+  var RINK = { L: 100, Wd: 85, corner: 28, goalLine: 11, blueLine: 75, crease: 6, dotX: 31, dotDY: 22, circle: 15 };
+  var ZONE = { x0: 16, x1: 72, y0: 9, y1: 76 };
+  var GOALIE = { x: 13.5, y: 42.5 };
+  /* ================================================================================== */
+
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1, S = 8, OX = 0, OY = 0;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function median(a){ if(!a.length) return null; var b = a.slice().sort(function(x, y){ return x - y; }), m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+  function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function pct(x){ return x === null ? "–" : Math.round(x * 100) + "%"; }
+
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    S = Math.min(W / 104, H / 88);
+    OX = (W - RINK.L * S) / 2; OY = (H - RINK.Wd * S) / 2;
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+  function px(x){ return OX + x * S; } function py(y){ return OY + y * S; }
+
+  /* ================= play generation ================= */
+  function randZone(){ return { x: rand(ZONE.x0, ZONE.x1), y: rand(ZONE.y0, ZONE.y1) }; }
+  function tryTrial(lv){
+    var cfg = CFG.LEVELS[lv - 1], carrier = randZone(), items = [], i, guard = 0;
+    if(dist(carrier, GOALIE) < 14) return null;
+    var total = cfg.mates + cfg.defs, placed = [carrier];
+    while(items.length < total && guard++ < 400){
+      var p = randZone(), ok = dist(p, GOALIE) >= 9;
+      for(i = 0; ok && i < placed.length; i++){ if(dist(p, placed[i]) < CFG.SEPARATION) ok = false; }
+      if(ok){ items.push({ x: p.x, y: p.y }); placed.push(p); }
+    }
+    if(items.length < total) return null;
+    var mn = shuffle(Array.apply(null, Array(cfg.mates)).map(function(_, k){ return k + 1; }));
+    var dn = shuffle(Array.apply(null, Array(cfg.defs)).map(function(_, k){ return k + 1; }));
+    items.forEach(function(it, k){
+      if(k < cfg.mates){ it.team = "m"; it.num = mn[k]; } else { it.team = "d"; it.num = dn[k - cfg.mates]; }
+    });
+    shuffle(items);
+    var kind = (cfg.rel && cfg.mates >= 2 && Math.random() < CFG.CLOSEST_SHARE) ? "closest" : "where", probe;
+    if(kind === "closest"){
+      var ms = items.filter(function(it){ return it.team === "m"; }).sort(function(a, b){ return dist(a, CFG.NET) - dist(b, CFG.NET); });
+      if(dist(ms[1], CFG.NET) - dist(ms[0], CFG.NET) < CFG.CLOSEST_MARGIN) return null;
+      probe = { kind: "closest", answerNum: ms[0].num };
+    } else {
+      probe = { kind: "where", idx: Math.floor(Math.random() * items.length) };
+    }
+    function startFor(p){
+      for(var q = 0; q < 20; q++){
+        var a = rand(0, Math.PI * 2), dd = rand(CFG.MOVE_MIN, CFG.MOVE_MAX);
+        var s = { x: clamp(p.x - Math.cos(a) * dd, ZONE.x0 - 4, ZONE.x1 + 4), y: clamp(p.y - Math.sin(a) * dd, ZONE.y0 - 3, ZONE.y1 + 3) };
+        if(dist(s, GOALIE) > 6) return s;
+      }
+      return { x: p.x, y: p.y };
+    }
+    items.forEach(function(it){ it.start = startFor(it); });
+    return { level: lv, carrier: carrier, startCarrier: startFor(carrier), items: items, probe: probe, playSec: rand(CFG.PLAY_MIN, CFG.PLAY_MAX) };
+  }
+  function makeTrial(lv){
+    for(var n = 0; n < 5000; n++){ var t = tryTrial(lv); if(t) return t; }
+    return null;
+  }
+
+  /* ================= state ================= */
+  var G = { phase: "idle", level: 1, consec: 0, round: 0, rounds: 6, trials: 10, list: [], tr: null, results: [] };
+  function lv(){ return CFG.LEVELS[G.level - 1]; }
+  function teamName(t){ return t === "m" ? "BLUE" : "ORANGE"; }
+
+  function setHud(){
+    var idle = (G.phase === "idle" || G.phase === "summary"), c = lv();
+    $("hRound").innerHTML = idle ? "–" : G.round + " / " + G.rounds;
+    $("hLevel").innerHTML = idle ? "–" : G.level + " <small>· " + G.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hTrial").textContent = (G.phase === "run" && G.tr) ? (G.tr.i + 1) + " / " + G.trials : "–";
+    $("hSet").textContent = idle ? "–" : (c.mates + c.defs) + " (" + c.mates + " blue, " + c.defs + " orange)";
+  }
+  var msgAction = null, msgShownAt = 0;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; msgAction = null; return; }
+    bar.hidden = false; $("qBtns").hidden = true;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var b = $("msgBtn"); msgShownAt = performance.now();
+    if(btnText){ b.hidden = false; b.textContent = btnText; msgAction = action; } else { b.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(msgAction && performance.now() - msgShownAt > 600) msgAction(); });
+
+  function showQuestion(){
+    var tr = G.tr, T = G.list[tr.i], q = T.sc.probe, qb = $("qBtns");
+    var bar = $("msgbar"); bar.hidden = false; $("msgBtn").hidden = true; msgAction = null;
+    if(q.kind === "where"){
+      var it = T.sc.items[q.idx];
+      $("msgText").className = "txt"; $("msgText").textContent = "Where was " + teamName(it.team) + " number " + it.num + "?\nClick the spot on the ice.";
+      qb.hidden = true;
+    } else {
+      $("msgText").className = "txt"; $("msgText").textContent = "Which BLUE player was closest to the net?\nClick or press its number.";
+      qb.innerHTML = ""; qb.hidden = false;
+      for(var k = 1; k <= lv().mates; k++){
+        (function(n){ var b = document.createElement("button"); b.textContent = n; b.addEventListener("click", function(){ answerClosest(n); }); qb.appendChild(b); })(k);
+      }
+    }
+  }
+
+  /* ================= flow ================= */
+  function startGame(){
+    G.level = parseInt($("optLevel").value, 10); G.consec = 0; G.round = 0;
+    G.rounds = parseInt($("optRounds").value, 10); G.trials = parseInt($("optTrials").value, 10);
+    G.results = []; $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    if(G.round >= G.rounds){ showSummary(); return; }
+    G.round++; G.phase = "intro"; G.tr = null;
+    var c = lv(), n = c.mates + c.defs;
+    var msg = "Round " + G.round + ". Remember where " + n + " player" + (n === 1 ? " is" : "s are") + " (" + c.mates + " blue, " + c.defs + " orange). You get " + c.study.toFixed(1) + " seconds to look" + (c.delay > 0 ? ", then " + c.delay + " second" + (c.delay === 1 ? "" : "s") + " of empty ice." : ".");
+    if(c.rel) msg += "\nSometimes you will be asked which blue player was closest to the net.";
+    setMsg(msg, "", "Start round", beginRound); setHud();
+  }
+  function newTrial(i){
+    G.list[i] = { sc: makeTrial(G.level), outcome: null, err: null, rt: null, correct: null };
+    G.tr = { i: i, stage: "play", t0: performance.now(), answerStart: 0, fbStart: 0, click: null };
+    $("qBtns").hidden = true;
+    setMsgStudy();
+  }
+  function setMsgStudy(){ var bar = $("msgbar"); bar.hidden = false; $("qBtns").hidden = true; $("msgBtn").hidden = true; msgAction = null; $("msgText").className = "txt"; $("msgText").textContent = "Watch the players skate in. Remember where each one stops."; }
+  function beginRound(){
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    G.list = []; G.phase = "run"; newTrial(0); setHud();
+  }
+
+  function finishTrial(correct, err){
+    var tr = G.tr, T = G.list[tr.i], now = performance.now();
+    T.correct = correct; T.err = err; T.rt = (now - tr.answerStart) / 1000;
+    tr.stage = "fb"; tr.fbStart = now;
+    var bar = $("msgText"); $("qBtns").hidden = true;
+    var q = T.sc.probe, txt;
+    if(q.kind === "where") txt = correct ? "Great memory! You were within " + Math.round(err) + " ft." : "Not quite. You were " + Math.round(err) + " ft away. The player was here.";
+    else txt = correct ? "Yes! That blue player was closest to the net." : "Not quite. Number " + q.answerNum + " was closest to the net.";
+    bar.className = "txt " + (correct ? "good" : "bad"); bar.textContent = txt;
+  }
+  function onCanvasClick(ev){
+    if(G.phase !== "run" || !G.tr || G.tr.stage !== "probe") return;
+    var T = G.list[G.tr.i], q = T.sc.probe;
+    if(q.kind !== "where") return;
+    var rc = canvas.getBoundingClientRect();
+    var p = { x: (ev.clientX - rc.left - OX) / S, y: (ev.clientY - rc.top - OY) / S };
+    var it = T.sc.items[q.idx], err = dist(p, it);
+    G.tr.click = p;
+    finishTrial(err <= lv().tol, err);
+  }
+  function answerClosest(n){
+    if(G.phase !== "run" || !G.tr || G.tr.stage !== "probe") return;
+    var T = G.list[G.tr.i]; if(T.sc.probe.kind !== "closest") return;
+    T.chosen = n; finishTrial(n === T.sc.probe.answerNum, null);
+  }
+
+  function update(){
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, T = G.list[tr.i], now = performance.now(), c = lv(), el = (now - tr.t0) / 1000;
+    if(tr.stage === "play"){
+      if(el >= T.sc.playSec){ tr.stage = "study"; tr.t0 = now; $("msgText").textContent = "Remember where everyone is!"; }
+    } else if(tr.stage === "study"){
+      if(el >= c.study){ tr.t0 = now; if(c.delay > 0){ tr.stage = "delay"; $("msgText").textContent = "Remember..."; } else { tr.stage = "probe"; tr.answerStart = now; showQuestion(); } }
+    } else if(tr.stage === "delay"){
+      if(el >= c.delay){ tr.stage = "probe"; tr.answerStart = now; showQuestion(); }
+    } else if(tr.stage === "fb"){
+      if((now - tr.fbStart) / 1000 >= CFG.FEEDBACK_SECONDS){
+        if(tr.i + 1 >= G.trials) endRound(); else { newTrial(tr.i + 1); setHud(); }
+      }
+    }
+  }
+
+  function ladderStep(ok){
+    var before = G.level;
+    if(ok){ G.consec = 0; G.level = Math.min(CFG.MAX_LEVEL, G.level + 1); return G.level > before ? "up" : "top"; }
+    G.consec++;
+    if(G.consec >= CFG.SLOW_AFTER_MISSES){ G.level = Math.max(1, G.level - 1); G.consec = 0; return G.level < before ? "down" : "floor"; }
+    return "same";
+  }
+  function scoreRound(){
+    var c = lv(), s = { level: G.level, set: c.mates + c.defs, n: G.list.length, right: 0, whereN: 0, whereRight: 0, errs: [], closestN: 0, closestRight: 0, rts: [] };
+    G.list.forEach(function(T){
+      if(T.correct) s.right++;
+      if(T.sc.probe.kind === "where"){ s.whereN++; if(T.correct) s.whereRight++; if(T.err !== null) s.errs.push(T.err); }
+      else { s.closestN++; if(T.correct) s.closestRight++; }
+      if(T.rt !== null) s.rts.push(T.rt);
+    });
+    s.acc = s.n ? s.right / s.n : 0; s.rt = mean(s.rts); s.medErr = median(s.errs);
+    s.passed = s.acc >= CFG.PASS_ACC;
+    return s;
+  }
+  function endRound(){
+    var s = scoreRound(), dir = ladderStep(s.passed);
+    s.idx = G.round; G.results.push(s); G.phase = "feedback"; G.tr = null;
+    var lines = ["Remembered " + s.right + " of " + s.n + " plays (" + Math.round(s.acc * 100) + "%, needs " + Math.round(CFG.PASS_ACC * 100) + "%)."];
+    if(s.passed) lines.push(dir === "up" ? "Passed! Next round has more to remember or less time (level " + G.level + ")." : "Passed! Already at the top level.");
+    else if(dir === "same") lines.push("Not passed. Same level next. One more miss in a row makes it easier.");
+    else if(dir === "down") lines.push("Two misses in a row, so the next round is easier (level " + G.level + ").");
+    else lines.push("Not passed, and already at the easiest level.");
+    var last = G.round >= G.rounds;
+    setMsg(lines.join("\n"), s.passed ? "good" : "bad", last ? "See results" : "Next round", nextRound); setHud();
+  }
+
+  /* ================= summary ================= */
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results;
+    function sum(k){ return res.reduce(function(a, r){ return a + r[k]; }, 0); }
+    var n = sum("n"), right = sum("right"), wN = sum("whereN"), wR = sum("whereRight"), cN = sum("closestN"), cR = sum("closestRight");
+    var errs = []; res.forEach(function(r){ errs = errs.concat(r.errs); });
+    var bySet = {};
+    res.forEach(function(r){ var b = bySet[r.set] || (bySet[r.set] = { n: 0, right: 0 }); b.n += r.n; b.right += r.right; });
+    var setRows = Object.keys(bySet).map(Number).sort(function(a, b){ return a - b; }).map(function(k){
+      return "<tr><td>" + k + " players</td><td>" + bySet[k].right + " / " + bySet[k].n + "</td><td>" + pct(bySet[k].right / bySet[k].n) + "</td></tr>";
+    }).join("");
+    var maxLv = Math.max.apply(null, res.map(function(r){ return r.level; }).concat([1]));
+    var maxPassedSet = res.filter(function(r){ return r.passed; }).map(function(r){ return r.set; });
+    var best = maxPassedSet.length ? Math.max.apply(null, maxPassedSet) : null;
+    var rows = res.map(function(r){
+      return "<tr><td>" + r.idx + "</td><td>" + r.level + "</td><td>" + r.set + "</td><td>" + r.right + "/" + r.n + "</td><td>" + (r.whereN ? r.whereRight + "/" + r.whereN : "<span class='na'>–</span>") + "</td><td>" + (r.closestN ? r.closestRight + "/" + r.closestN : "<span class='na'>–</span>") + "</td><td>" + (r.medErr === null ? "–" : Math.round(r.medErr) + " ft") + "</td><td><span class='" + (r.passed ? "ok" : "no") + "'>" + (r.passed ? "pass" : "miss") + "</span></td></tr>";
+    }).join("");
+    $("endCard").innerHTML =
+      "<h2>All done</h2><div class='box'>" +
+        "<div class='kv'><span>Plays remembered</span><span>" + right + " of " + n + " (" + pct(n ? right / n : null) + ")</span></div>" +
+        "<div class='kv'><span>\"Where was it?\" plays</span><span>" + (wN ? wR + " of " + wN + " (" + pct(wR / wN) + ")" : "–") + "</span></div>" +
+        "<div class='kv'><span>Typical miss distance on \"where\" plays (median)</span><span>" + (errs.length ? Math.round(median(errs)) + " ft" : "–") + "</span></div>" +
+        "<div class='kv'><span>\"Closest to the net\" plays</span><span>" + (cN ? cR + " of " + cN + " (" + pct(cR / cN) + ")" : "not used at the levels played") + "</span></div>" +
+        "<div class='kv'><span>Most players held in a passed round</span><span>" + (best === null ? "none yet" : best) + "</span></div>" +
+        "<div class='kv'><span>Highest level played / final level</span><span>" + maxLv + " / " + G.level + "</span></div></div>" +
+      "<h3>Accuracy by number of players to remember</h3>" +
+      "<table><thead><tr><th>Set size</th><th>Right</th><th>Accuracy</th></tr></thead><tbody>" + setRows + "</tbody></table>" +
+      "<p class='small'>Each play asks about one player, so a round samples the whole picture. With 10 plays per round, one lucky or unlucky answer moves accuracy by 10 points, so read the numbers as a rough trend. Study time, delay and click tolerance change along with the number of players, so a harder level is harder in several ways at once.</p>" +
+      "<h3>Round by round</h3><table><thead><tr><th>#</th><th>Level</th><th>Players</th><th>Right</th><th>Where</th><th>Closest to net</th><th>Median miss</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row' style='margin-top:10px'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = ["Half-Ice: Remember the Play", "Plays remembered: " + right + "/" + n, "Where plays: " + (wN ? wR + "/" + wN : "-") + ", median miss " + (errs.length ? Math.round(median(errs)) + " ft" : "-"), "Closest-to-net plays: " + (cN ? cR + "/" + cN : "-"), "Final level: " + G.level];
+      res.forEach(function(r){ lines.push("Round " + r.idx + " L" + r.level + " (" + r.set + " players): " + r.right + "/" + r.n + ", " + (r.passed ? "pass" : "miss")); });
+      var b = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy results"; }, 1400); }catch(e){}
+    });
+  }
+  function showStart(){
+    G.phase = "idle"; G.tr = null; setMsg(null); setHud();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= drawing ================= */
+  function rinkPath(){
+    var r = RINK.corner, L = RINK.L, Wd = RINK.Wd;
+    ctx.beginPath(); ctx.moveTo(px(L), py(0)); ctx.lineTo(px(r), py(0));
+    ctx.arc(px(r), py(r), r * S, -Math.PI / 2, -Math.PI, true); ctx.lineTo(px(0), py(Wd - r));
+    ctx.arc(px(r), py(Wd - r), r * S, Math.PI, Math.PI / 2, true); ctx.lineTo(px(L), py(Wd));
+  }
+  function drawRink(){
+    ctx.save(); rinkPath(); ctx.closePath(); ctx.fillStyle = "#e9f3fa"; ctx.fill(); ctx.clip();
+    ctx.lineWidth = Math.max(1, 0.5 * S); ctx.strokeStyle = "#d33a3a";
+    ctx.beginPath(); ctx.moveTo(px(RINK.goalLine), py(0)); ctx.lineTo(px(RINK.goalLine), py(RINK.Wd)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(RINK.L - 0.5), py(0)); ctx.lineTo(px(RINK.L - 0.5), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#2b63c9"; ctx.lineWidth = Math.max(2, 1.2 * S);
+    ctx.beginPath(); ctx.moveTo(px(RINK.blueLine), py(0)); ctx.lineTo(px(RINK.blueLine), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#d33a3a"; ctx.fillStyle = "#d33a3a"; ctx.lineWidth = Math.max(1, 0.35 * S);
+    [-1, 1].forEach(function(s){
+      var cx = RINK.dotX, cy = RINK.Wd / 2 + s * RINK.dotDY;
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), RINK.circle * S, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), 1 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px(RINK.blueLine + 5), py(cy), 1 * S, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = "rgba(80,150,230,.35)"; ctx.strokeStyle = "#d33a3a";
+    ctx.beginPath(); ctx.arc(px(RINK.goalLine), py(RINK.Wd / 2), RINK.crease * S, -Math.PI / 2, Math.PI / 2, false); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#cfd6df"; ctx.strokeStyle = "#7d8a9a"; ctx.lineWidth = Math.max(1, 0.4 * S);
+    ctx.fillRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S); ctx.strokeRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S);
+    ctx.restore();
+    ctx.strokeStyle = "#6b7788"; ctx.lineWidth = Math.max(2, 0.8 * S); rinkPath(); ctx.stroke();
+  }
+  function player(p, color, label, ring, textColor){
+    var r = 2.5 * S;
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.arc(p.x + 0.25 * S, p.y + 0.35 * S, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(1.5, 0.35 * S); ctx.stroke();
+    if(ring){ ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, 0.6 * S); ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.9 * S, 0, Math.PI * 2); ctx.stroke(); }
+    if(label){ ctx.fillStyle = textColor || "#fff"; ctx.font = "700 " + Math.round(r * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, p.x, p.y + 1); }
+  }
+  function drawItem(p, it, ring){ player(p, it.team === "m" ? "#2f86ff" : "#ff9f1a", String(it.num), ring, it.team === "m" ? "#fff" : "#2a1600"); }
+  function draw(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    drawRink();
+    player({ x: px(GOALIE.x), y: py(GOALIE.y) }, "#c9791a", "G", null);
+    var tr = G.tr; if(!tr || G.phase !== "run") return;
+    var T = G.list[tr.i], sc = T.sc, now = performance.now();
+    function ez(p){ return 1 - Math.pow(1 - p, 2); }
+    var p = tr.stage === "play" ? ez(Math.min(1, (now - tr.t0) / 1000 / sc.playSec)) : 1;
+    function lerp(a, b){ return { x: px(a.x + (b.x - a.x) * p), y: py(a.y + (b.y - a.y) * p) }; }
+    // you (puck carrier) are always on screen as an anchor
+    var car = lerp(sc.startCarrier, sc.carrier);
+    var q = sc.probe;
+    if(tr.stage === "play" || tr.stage === "study"){
+      sc.items.forEach(function(it){ drawItem(lerp(it.start, it), it, null); });
+    } else if(tr.stage === "fb"){
+      sc.items.forEach(function(it, i){
+        var ring = null;
+        if(q.kind === "where" && i === q.idx) ring = T.correct ? "#2fae66" : "#e8604c";
+        if(q.kind === "closest" && it.team === "m" && it.num === q.answerNum) ring = "#2fae66";
+        if(q.kind === "closest" && it.team === "m" && it.num === T.chosen && !T.correct) ring = "#e8604c";
+        drawItem({ x: px(it.x), y: py(it.y) }, it, ring);
+      });
+      if(q.kind === "where" && tr.click){
+        var it = sc.items[q.idx], tx = px(it.x), ty = py(it.y), cx = px(tr.click.x), cy = py(tr.click.y);
+        ctx.strokeStyle = T.correct ? "#2fae66" : "#e8604c"; ctx.lineWidth = Math.max(2, 0.5 * S);
+        ctx.beginPath(); ctx.arc(tx, ty, lv().tol * S, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([Math.max(4, 1.2 * S), Math.max(3, 1 * S)]); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(cx, cy, 0.9 * S, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, 0.3 * S); ctx.stroke();
+      }
+    } else if(tr.stage === "delay" || tr.stage === "probe"){
+      ctx.fillStyle = "rgba(15,18,24,.55)"; ctx.font = "700 " + Math.round(6 * S) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("?", OX + RINK.L * S * 0.56, OY + RINK.Wd * S * 0.5);
+    }
+    player(car, "#1c5fcc", null, "#f3b62d");
+    ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.arc(car.x + 3.4 * S, car.y, 1 * S, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f3b62d"; ctx.font = "700 " + Math.round(1.7 * S) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("YOU", car.x, car.y - 4.6 * S);
+    if(tr.stage === "study"){   // time bar
+      var frac = 1 - Math.min(1, (now - tr.t0) / 1000 / lv().study);
+      ctx.fillStyle = "rgba(15,18,24,.25)"; ctx.fillRect(px(30), py(81), 40 * S, 1.6 * S);
+      ctx.fillStyle = "#f3b62d"; ctx.fillRect(px(30), py(81), 40 * S * frac, 1.6 * S);
+    }
+    canvas.style.cursor = (tr.stage === "probe" && q.kind === "where") ? "crosshair" : "default";
+  }
+  function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+  /* ================= input ================= */
+  canvas.addEventListener("pointerdown", function(ev){ ev.preventDefault(); onCanvasClick(ev); });
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "run" && G.tr && G.tr.stage === "probe" && G.list[G.tr.i].sc.probe.kind === "closest"){
+      var n = parseInt(ev.key, 10); if(n >= 1 && n <= lv().mates) answerClosest(n);
+    }
+  });
+
+  /* ================= wiring ================= */
+  (function(){
+    var s = $("optLevel"), i, o;
+    for(i = 1; i <= CFG.MAX_LEVEL; i++){
+      var c = CFG.LEVELS[i - 1]; o = document.createElement("option"); o.value = i;
+      o.textContent = "Level " + i + ": " + (c.mates + c.defs) + " players, " + c.study.toFixed(1) + " s to look" + (c.delay ? ", " + c.delay + " s delay" : "") + (c.rel ? ", net question" : "");
+      s.appendChild(o);
+    }
+    s.value = CFG.START_LEVEL;
+  })();
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){
+    if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saccade Sequence Memory</title>
+<style>
+  :root{
+    --bg:#0c0e13; --panel:#141821; --panel2:#1b2029; --line:#262c38;
+    --text:#e9ecf1; --dim:#8f98a8; --faint:#5d6574;
+    --gold:#f3b62d; --good:#3ecf8e; --bad:#e8604c;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap{ max-width:1100px; margin:0 auto; padding:22px 18px 50px; }
+  h1{ font-size:21px; margin:0 0 5px; font-weight:650; }
+  .sub{ color:var(--dim); font-size:14px; margin:0 0 16px; max-width:720px; line-height:1.5; }
+  .num{ font-variant-numeric:tabular-nums; }
+
+  .stage{
+    position:relative; width:min(100%, calc(66vh * 16 / 10)); aspect-ratio:16/10; margin:0 auto;
+    background:#090b0f; border:1px solid var(--line); border-radius:12px; overflow:hidden;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .stage:fullscreen{ width:100vw; height:100vh; aspect-ratio:auto; border:none; border-radius:0; }
+  .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  .hud{
+    position:absolute; left:0; right:0; top:0; padding:12px 18px; display:flex; justify-content:space-between; gap:10px;
+    pointer-events:none; font-size:12px; color:var(--dim);
+  }
+  .hud .item{ display:flex; flex-direction:column; gap:2px; }
+  .hud .k{ text-transform:uppercase; letter-spacing:.6px; font-size:10.5px; color:var(--faint); }
+  .hud .v{ font-size:16px; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .hud .v small{ color:var(--dim); font-weight:400; font-size:12px; }
+
+  .msgbar{
+    position:absolute; left:0; right:0; bottom:0; padding:12px 18px; min-height:60px;
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    font-size:14.5px; color:var(--text);
+  }
+  .msgbar[hidden]{ display:none; }
+  .msgbar .txt{ flex:1; line-height:1.4; }
+  .msgbar .txt.good{ color:var(--good); }
+  .msgbar .txt.bad{ color:var(--bad); }
+
+  .btn{
+    background:var(--gold); color:#1b1405; border:none; border-radius:8px; padding:10px 20px;
+    font-size:14px; font-weight:650; cursor:pointer; font-family:inherit; white-space:nowrap;
+  }
+  .btn:hover{ filter:brightness(1.08); }
+  .btn.ghost{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .btn.ghost:hover{ border-color:var(--dim); filter:none; }
+  .btn:focus-visible, select:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .overlay{
+    position:absolute; inset:0; background:rgba(8,10,14,.86); display:flex; align-items:center; justify-content:center;
+    padding:16px; overflow:auto;
+  }
+  .overlay[hidden]{ display:none; }
+  .card{
+    width:min(540px,100%); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:22px 24px;
+  }
+  .card.wide{ width:min(640px,100%); }
+  .card h2{ margin:0 0 10px; font-size:18px; }
+  .card p{ margin:0 0 12px; color:var(--dim); font-size:13.5px; line-height:1.55; }
+  .card ul{ margin:0 0 14px; padding-left:18px; color:var(--dim); font-size:13.5px; line-height:1.6; }
+  .opts{ display:flex; gap:14px; flex-wrap:wrap; margin:14px 0 18px; }
+  .opts label{ font-size:12px; color:var(--dim); display:block; margin-bottom:5px; }
+  .opts select{
+    background:#0e1117; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13.5px; font-family:inherit;
+  }
+  .opts .small{ font-size:11.5px; color:var(--faint); margin-top:5px; max-width:240px; }
+
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:14px 0; }
+  .stat{ background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:11px 13px; }
+  .stat .k{ font-size:11px; color:var(--faint); text-transform:uppercase; letter-spacing:.5px; }
+  .stat .v{ font-size:21px; font-weight:650; margin-top:3px; font-variant-numeric:tabular-nums; }
+  table{ width:100%; border-collapse:collapse; font-size:13px; margin:6px 0 16px; }
+  th{ text-align:left; color:var(--faint); font-weight:500; font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td{ padding:8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .bar{ display:inline-block; height:7px; background:var(--gold); border-radius:4px; vertical-align:middle; margin-right:8px; opacity:.85; }
+  .ok{ color:var(--good); font-weight:600; }
+  .no{ color:var(--bad); font-weight:600; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; justify-content:center; }
+  .foot{ text-align:center; color:var(--faint); font-size:12.5px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Saccade Sequence Memory</h1>
+  <p class="sub">A ring jumps 1 to 7 times in a row and flashes a symbol (arrow, colour, number or letter) at every landing. Look fast, remember each one, then report them all in the answer test. Add response inhibition or selective attention on top.</p>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+
+    <div class="hud" id="hud">
+      <div class="item"><span class="k">Round</span><span class="v" id="hTest">–</span></div>
+      <div class="item"><span class="k">Level</span><span class="v" id="hPhase">–</span></div>
+      <div class="item"><span class="k">Trial</span><span class="v" id="hProg">–</span></div>
+      <div class="item"><span class="k">Extra layer</span><span class="v" id="hLayer" style="font-size:13px">–</span></div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card wide">
+        <h2>Settings</h2>
+        <p>Pick a cognitive layer to add to the vision task. Rules for the chosen layer are explained before the first trial.</p>
+        <div class="opts">
+          <div><label for="optLevel">Starting level</label><select id="optLevel"></select></div>
+          <div><label for="optRounds">Rounds</label><select id="optRounds"><option value="4" selected>4 rounds</option><option value="6">6 rounds</option><option value="8">8 rounds</option></select></div>
+          <div><label for="optLayer">Extra layer</label>
+            <select id="optLayer">
+              <option value="none" selected>None (jumps + memory only)</option>
+              <option value="inh">Response inhibition (red ring = decoy)</option>
+              <option value="att">Selective attention (ignore grey rings)</option>
+              <option value="inh+att">Inhibition + attention</option>
+            </select>
+            <div class="small">Working memory is always on: you report the whole series afterwards.</div></div>
+          <div><label for="optStim">What flashes</label>
+            <select id="optStim">
+              <option value="arrow" selected>Arrows</option>
+              <option value="colour">Colours (red, blue, green, yellow)</option>
+              <option value="number">Numbers (1 to 4)</option>
+              <option value="letter">Letters (A to D)</option>
+              <option value="combo">Combination: colours, numbers, letters</option>
+              <option value="all">Combination plus arrows</option>
+            </select>
+            <div class="small">Colours: R B G Y keys. Numbers: 1 to 4. Letters: A to D.</div></div>
+          <div><label for="optSeries">Jumps in a series</label>
+            <select id="optSeries"><option value="auto" selected>Ladder: level sets it (1 to 7)</option><option value="1">1 jump</option><option value="2">2 jumps</option><option value="3">3 jumps</option><option value="4">4 jumps</option><option value="5">5 jumps</option><option value="6">6 jumps</option><option value="7">7 jumps</option></select>
+            <div class="small">Fixed lets you test one length; the level then only changes the speed.</div></div>
+          <div><label for="optOrder">Answer order</label>
+            <select id="optOrder"><option value="fwd" selected>Same order</option><option value="rev">Reverse (last one first)</option></select></div></div>
+        </div>
+        <button class="btn" id="startBtn">Start drill</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="infoOverlay" hidden><div class="card wide" id="infoCard"></div></div>
+    <div class="overlay" id="endOverlay" hidden><div class="card wide" id="endCard"></div></div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Stop</button>
+  </div>
+  <p class="foot">Difficulty adapts by level. Levels are only comparable between runs that used the same extra layer, symbols, series setting and answer order. Timing runs in your browser, so treat it as relative to this device.</p>
+</div>
+<script>
+(function(){
+"use strict";
+
+/* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+window.addEventListener("message", function(ev){
+  var m = ev.data;
+  if(!m || m.bpnyConfig !== true) return;
+  try{
+    var s = m.settings || {};
+    Object.keys(s).forEach(function(id){
+      var el = document.getElementById(id);
+      if(!el || el.tagName !== "SELECT") return;
+      var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+      if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+    });
+    if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+  }catch(e){}
+});
+
+/* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+function bpnyReport(p){
+  try{
+    var msg = { bpny: true, drill: DRILL_ID, payload: _bpAttachTrials(p) };
+    if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+    window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+  }catch(e){}
+}
+
+var DRILL_ID = "";
+
+var $ = function(id){ return document.getElementById(id); };
+var cv = $("c"), ctx = cv.getContext("2d"), stage = $("stage");
+var W = 800, H = 500, DPR = 1;
+var B = { alive: false, onKey: null, onPointer: null, cancel: null, drawFn: null, res: {}, done: [], mode: "full", list: [] };
+window.__bb = B;
+var ABORT = { abort: true };
+
+/* ---------- canvas ---------- */
+function resize(){
+  var r = stage.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 60); });
+function X(x){ return W / 2 + x * H; }
+function Y(y){ return H / 2 + y * H; }
+function R(r){ return r * H; }
+function circle(x, y, r, fill, stroke, lw){ ctx.beginPath(); ctx.arc(X(x), Y(y), R(r), 0, 6.2832); if(fill){ ctx.fillStyle = fill; ctx.fill(); } if(stroke){ ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function sq(x, y, s, fill, stroke, lw){ ctx.beginPath(); ctx.rect(X(x) - R(s) / 2, Y(y) - R(s) / 2, R(s), R(s)); if(fill){ ctx.fillStyle = fill; ctx.fill(); } if(stroke){ ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function txt(s, x, y, size, color, align, weight){ ctx.font = (weight || 600) + " " + Math.max(8, Math.round(size * H)) + "px system-ui,-apple-system,Segoe UI,sans-serif"; ctx.fillStyle = color || "#e9ecf1"; ctx.textAlign = align || "center"; ctx.textBaseline = "middle"; ctx.fillText(s, X(x), Y(y)); }
+function cross(x, y, s, color){ ctx.strokeStyle = color || "#8f98a8"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(x) - R(s), Y(y)); ctx.lineTo(X(x) + R(s), Y(y)); ctx.moveTo(X(x), Y(y) - R(s)); ctx.lineTo(X(x), Y(y) + R(s)); ctx.stroke(); }
+function tri(x, y, dir, s, color){
+  var p = { U: [[0, -1], [-0.85, 0.75], [0.85, 0.75]], D: [[0, 1], [-0.85, -0.75], [0.85, -0.75]], L: [[-1, 0], [0.75, -0.85], [0.75, 0.85]], R: [[1, 0], [-0.75, -0.85], [-0.75, 0.85]] }[dir];
+  ctx.beginPath(); p.forEach(function(q, i){ var px = X(x) + q[0] * R(s), py = Y(y) + q[1] * R(s); if(i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); ctx.fillStyle = color || "#fff"; ctx.fill();
+}
+function loop(t){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#090b0f"; ctx.fillRect(0, 0, W, H);
+  if(B.drawFn){ try{ B.drawFn(t); }catch(e){} }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- timing and input ---------- */
+function SPD(){ return window.__bbSpeed || 1; }   // test hook only; always 1 in real use
+function frame(){ return new Promise(function(r){ requestAnimationFrame(function(){ r(); }); }); }
+function wait(ms){
+  ms = ms * SPD();
+  return new Promise(function(res, rej){ var t0 = performance.now(); (function f(){ if(!B.alive){ rej(ABORT); return; } if(performance.now() - t0 >= ms) res(); else requestAnimationFrame(f); })(); });
+}
+function show(fn){ if(!B.alive) return Promise.reject(ABORT); B.drawFn = fn; return frame(); }
+function ask(o){
+  return new Promise(function(res, rej){
+    var t0 = performance.now(), timer = null;
+    function clear(){ B.onKey = null; B.onPointer = null; B.cancel = null; clearTimeout(timer); }
+    function done(v){ clear(); res(v === null ? null : { v: v, rt: performance.now() - t0 }); }
+    B.cancel = function(){ clear(); rej(ABORT); };
+    if(o.key) B.onKey = function(ev){ var v = o.key(ev); if(v !== undefined) done(v); };
+    if(o.pointer) B.onPointer = function(x, y){ var v = o.pointer(x, y); if(v !== undefined) done(v); };
+    if(o.timeout) timer = setTimeout(function(){ done(null); }, o.timeout * SPD());
+  });
+}
+window.addEventListener("keydown", function(ev){
+  if(!B.alive || !B.onKey) return;
+  if([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(ev.key) >= 0) ev.preventDefault();
+  if(ev.repeat) return;
+  B.onKey(ev);
+});
+cv.addEventListener("pointerdown", function(ev){
+  if(!B.alive || !B.onPointer) return;
+  var r = cv.getBoundingClientRect(); B.onPointer((ev.clientX - r.left - W / 2) / H, (ev.clientY - r.top - H / 2) / H, ev);
+});
+function arrowKey(ev){ return { ArrowLeft: "L", ArrowRight: "R", ArrowUp: "U", ArrowDown: "D" }[ev.key]; }
+function spaceKey(ev){ return ev.key === " " ? true : undefined; }
+
+/* ---------- helpers ---------- */
+function mulberry(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(a, rnd){ rnd = rnd || Math.random; a = a.slice(); for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function rep(v, n){ var a = []; for(var i = 0; i < n; i++) a.push(v); return a; }
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+function median(a){ if(!a.length) return null; a = a.slice().sort(function(x, y){ return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+function sd(a){ if(a.length < 2) return null; var m = mean(a); return Math.sqrt(a.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (a.length - 1)); }
+function pct(n, d){ return d ? Math.round(1000 * n / d) / 10 : null; }
+function r0(x){ return x === null || x === undefined ? null : Math.round(x); }
+function hud(a, b, c){ $("hTest").textContent = a; $("hPhase").textContent = b; $("hProg").textContent = c; }
+
+function info(title, body, btn){
+  return new Promise(function(res, rej){
+    B.drawFn = null; var fin = false;
+    $("infoCard").innerHTML = "<h2>" + title + "</h2>" + body + "<button class='btn' id='infoBtn'>" + (btn || "Start") + "</button>";
+    $("infoOverlay").hidden = false;
+    var b = $("infoBtn");
+    b.addEventListener("click", function(){ if(fin) return; fin = true; $("infoOverlay").hidden = true; B.cancel = null; res(); });
+    setTimeout(function(){ b.focus(); }, 30);
+    B.cancel = function(){ fin = true; $("infoOverlay").hidden = true; B.cancel = null; rej(ABORT); };
+  });
+}
+
+/* ================= LADDER RUNNER (shared by the vision training drills) ================= */
+var LAYERS = {
+  none: { mem: 0, inh: 0, att: 0 }, mem: { mem: 1, inh: 0, att: 0 }, inh: { mem: 0, inh: 1, att: 0 }, att: { mem: 0, inh: 0, att: 1 },
+  "mem+inh": { mem: 1, inh: 1, att: 0 }, "mem+att": { mem: 1, inh: 0, att: 1 }, "inh+att": { mem: 0, inh: 1, att: 1 }, all: { mem: 1, inh: 1, att: 1 }
+};
+var LAYER_NAMES = { none: "Jumps + memory only", mem: "Working memory", inh: "Response inhibition", att: "Selective attention", "mem+inh": "Memory + inhibition", "mem+att": "Memory + attention", "inh+att": "Inhibition + attention", all: "Memory + inhibition + attention" };
+var PASS = 0.75, PER_ROUND = 8, MAXL = 10, NOGO_P = 0.25;
+var runState = null;
+
+async function runDrill(){
+  var S = window.SPEC, rounds = +$("optRounds").value, level = +$("optLevel").value, layerKey = $("optLayer").value, memN = 1, L = LAYERS[layerKey];
+  var stim = $("optStim") ? $("optStim").value : "arrow", st = { L: L, memN: memN, hist: [], nogoP: NOGO_P, stim: stim };
+  var rs = [], misses = 0, startLevel = level;
+  B.alive = true; reported = false; runState = { rs: rs, layerKey: layerKey, memN: memN, startLevel: startLevel, rounds: rounds, S: S, stim: stim, series: $("optSeries").value, order: $("optOrder").value }; B.rs = rs;
+  $("startOverlay").hidden = true; $("endOverlay").hidden = true; $("hLayer").textContent = LAYER_NAMES[layerKey] + " | " + ($("optSeries").value === "auto" ? "1-7 jumps" : $("optSeries").value + " jump" + ($("optSeries").value === "1" ? "" : "s")) + ($("optOrder").value === "rev" ? " | reverse" : "") + (stim !== "arrow" ? " | " + STIM_MODE_NAME[stim] : "");
+  var complete = false;
+  try{
+    await info(S.name + ": how it works", S.rules(L, memN, stim) + "<p class='small'>Every round has " + PER_ROUND + " trials. 75% or better moves you up a level, one weaker round keeps the level, and two weaker rounds in a row move you down. 2 practice series first. A series counts only if every symbol is right, so rounds are 8 series.</p>");
+    for(var p = 0; p < 2; p++){ hud("Practice", "Level " + level, (p + 1) + " / 2"); await S.trial(level, st, true); }
+    st.hist = [];
+    for(var r = 1; r <= rounds; r++){
+      var res = [];
+      for(var t = 1; t <= PER_ROUND; t++){
+        hud("Round " + r + " / " + rounds, "Level " + level, t + " / " + PER_ROUND);
+        var o = await S.trial(level, st, false); if(o.kind !== "warm") res.push(o);
+      }
+      var ok = res.filter(function(o){ return o.correct; }).length, acc = res.length ? ok / res.length : 0, pass = acc >= PASS, before = level;
+      if(pass){ level = Math.min(MAXL, level + 1); misses = 0; } else { misses++; if(misses >= 2){ level = Math.max(1, level - 1); misses = 0; } }
+      runState.endLevel = level; rs.push({ round: r, level: before, ok: ok, n: res.length, acc: acc, pass: pass, res: res });
+      var msg = "<p><b>" + Math.round(acc * 100) + "%</b> correct (" + ok + " of " + res.length + ") at level " + before + ". " + (pass ? "Passed." : "Not passed.") + " " + (level > before ? "Next round: level " + level + "." : level < before ? "Next round: level " + level + "." : "Next round stays at level " + level + ".") + "</p>";
+      if(r < rounds) await info("Round " + r + " done", msg, "Next round"); else await info("Last round done", msg, "See results");
+    }
+    complete = true;
+  }catch(e){ if(e !== ABORT) console.error(e); }
+  B.drawFn = null;
+  if(complete){ B.alive = false; finish(true); }
+}
+function stats(){
+  var q = runState, all = []; q.rs.forEach(function(r){ all = all.concat(r.res); });
+  function pc(arr){ var g = arr.filter(function(o){ return o.correct; }).length; return arr.length ? Math.round(1000 * g / arr.length) / 10 : null; }
+  var go = all.filter(function(o){ return o.kind === "go"; }), ng = all.filter(function(o){ return o.kind === "nogo"; });
+  var passed = q.rs.filter(function(r){ return r.pass; }).map(function(r){ return r.level; });
+  var ex = { endLevel: q.endLevel, layer: q.layerKey, stimulus: q.stim || "arrow", seriesMode: q.series, answerOrder: q.order, startLevel: q.startLevel, rounds: q.rs.length, trialsScored: all.length, goAccuracy: pc(go), nogoAccuracy: ng.length ? pc(ng) : null };
+  var byT = {}; all.forEach(function(o){ if(o.stimType && o.kind === "go"){ (byT[o.stimType] = byT[o.stimType] || []).push(o); } }); if(Object.keys(byT).length > 1) Object.keys(byT).forEach(function(t){ ex["accuracy_" + t + "s"] = pc(byT[t]); });
+  var cs = all.filter(function(o){ return o.centreOk !== undefined; }); if(cs.length) ex.centreCheckAccuracy = Math.round(1000 * cs.filter(function(o){ return o.centreOk; }).length / cs.length) / 10;
+  var itm = all.reduce(function(s, o){ return s + (o.items || 0); }, 0), itOk = all.reduce(function(s, o){ return s + (o.itemsOk || 0); }, 0);
+  ex.symbolAccuracy = itm ? Math.round(1000 * itOk / itm) / 10 : null; ex.avgJumps = all.length ? Math.round(10 * mean(all.map(function(o){ return o.series || 0; }))) / 10 : null;
+  var okLens = all.filter(function(o){ return o.correct; }).map(function(o){ return o.series || 0; }); ex.longestSeriesCorrect = okLens.length ? Math.max.apply(null, okLens) : 0;
+  var rt = all.filter(function(o){ return o.correct && o.kind === "go" && o.rt; }).map(function(o){ return o.rt; }); if(rt.length) ex.medianResponseMs = r0(median(rt));
+  return { all: all, level: passed.length ? Math.max.apply(null, passed) : 0, acc: pc(all), ex: ex };
+}
+function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+  var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+  var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+  return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+var reported = false;
+function finish(complete){
+  var q = runState; if(!q || !q.rs.length){ showEnd(null, complete); return; }
+  var s = stats(); window.__bpTrials = [].concat.apply([], q.rs.map(function(r){ return r.res.map(function(o){ return Object.assign({ round: r.round, level: r.level }, o); }); })); if(!reported){ reported = true; s.ex.complete = complete ? 1 : 0;
+    bpnyReport(_bpAddTime({ level: s.level, levelLabel: "Top level passed", accuracy: s.acc, accuracyLabel: "Trials correct %", extras: s.ex }, s.all.filter(function(o){ return o.correct && o.kind === "go" && o.rt; }).map(function(o){ return o.rt; }), "response", 1)); }
+  showEnd(s, complete);
+}
+function showEnd(s, complete){
+  hud("Done", "", ""); var q = runState, html = "<h2>" + (complete ? "Drill complete" : "Stopped early") + "</h2>";
+  if(!s) html += "<p>No round was finished, so nothing was saved.</p>";
+  else {
+    html += "<div class='stats'><div class='stat'><div class='k'>Top level passed</div><div class='v'>" + (s.level || "–") + "</div></div><div class='stat'><div class='k'>Series fully right</div><div class='v'>" + (s.acc === null ? "–" : s.acc + "%") + "</div></div><div class='stat'><div class='k'>Layer</div><div class='v' style='font-size:15px'>" + LAYER_NAMES[q.layerKey] + (LAYERS[q.layerKey].mem ? " (" + q.memN + "-back)" : "") + "</div></div><div class='stat'><div class='k'>What flashed</div><div class='v' style='font-size:15px'>" + STIM_MODE_NAME[q.stim || "arrow"] + "</div></div></div>";
+    html += "<table><thead><tr><th>Round</th><th>Level</th><th>Correct</th><th></th></tr></thead><tbody>" + q.rs.map(function(r){ return "<tr><td>" + r.round + "</td><td>" + r.level + "</td><td>" + r.ok + " / " + r.n + " (" + Math.round(r.acc * 100) + "%)</td><td class='" + (r.pass ? "ok" : "no") + "'>" + (r.pass ? "passed" : "not passed") + "</td></tr>"; }).join("") + "</tbody></table>";
+    html += "<p>Whole series right on " + s.ex.goAccuracy + "% of series. Individual symbols right: " + s.ex.symbolAccuracy + "%. Longest series fully right: " + s.ex.longestSeriesCorrect + " jump" + (s.ex.longestSeriesCorrect === 1 ? "" : "s") + ".</p>";
+    html += "<p class='small'>Levels are only comparable with runs that used the same extra layer, symbols, series setting and answer order. A series is scored all-or-nothing (my choice), with partly-right answers recorded separately. Timings and level steps are first guesses, not tested with athletes.</p>";
+  }
+  html += "<div class='row' style='justify-content:flex-start'><button class='btn' id='againBtn'>Back to start</button></div>";
+  $("endCard").innerHTML = html; $("endOverlay").hidden = false;
+  $("againBtn").addEventListener("click", function(){ $("endOverlay").hidden = true; $("startOverlay").hidden = false; });
+}
+function quit(){
+  var was = B.alive; B.alive = false; if(B.cancel){ try{ B.cancel(); }catch(e){} }
+  $("infoOverlay").hidden = true; B.drawFn = null;
+  if(was){ finish(false); } else { $("endOverlay").hidden = true; $("startOverlay").hidden = false; }
+}
+function wire(){
+  var lv = $("optLevel"); for(var i = 1; i <= MAXL; i++){ var o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + " (" + window.SPEC.levelText(i) + ")"; if(i === window.SPEC.defaultLevel) o.selected = true; lv.appendChild(o); }
+  $("startBtn").addEventListener("click", function(){ if(!B.alive) runDrill(); });
+  $("quitBtn").addEventListener("click", quit);
+  $("fsBtn").addEventListener("click", function(){ if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen().catch(function(){}); });
+  resize(); requestAnimationFrame(loop);
+}
+
+/* ---------- symbols: arrows, colours, numbers, letters (used by the Saccade and Peripheral trainers) ---------- */
+var COLS = { red: "#e5483b", blue: "#3d7fff", green: "#2cc070", yellow: "#f6d300" };
+var COL_KEYS = { r: "red", b: "blue", g: "green", y: "yellow" };
+var STIM_SETS = { arrow: ["arrow"], colour: ["colour"], number: ["number"], letter: ["letter"], combo: ["colour", "number", "letter"], all: ["arrow", "colour", "number", "letter"] };
+var STIM_VALS = { arrow: ["L", "R", "U", "D"], colour: ["red", "blue", "green", "yellow"], number: [1, 2, 3, 4], letter: ["A", "B", "C", "D"] };
+var STIM_NAME = { arrow: "arrow", colour: "colour", number: "number", letter: "letter" };
+var STIM_MODE_NAME = { arrow: "Arrows", colour: "Colours", number: "Numbers", letter: "Letters", combo: "Colours, numbers and letters", all: "Arrows, colours, numbers and letters" };
+var ARROW_WORD = { L: "left", R: "right", U: "up", D: "down" };
+function stimPick(mode){ var t = pick(STIM_SETS[mode] || STIM_SETS.arrow); return { t: t, v: pick(STIM_VALS[t]) }; }
+function stimWord(s){ return s.t === "arrow" ? ARROW_WORD[s.v] : String(s.v); }
+function stimEq(a, b){ return !!a && !!b && a.t === b.t && String(a.v) === String(b.v); }
+function stimGlyph(s, x, y, size, dim){
+  var a = ctx.globalAlpha; if(dim) ctx.globalAlpha = 0.5;
+  if(s.t === "arrow") tri(x, y, s.v, size, "#ffffff");
+  else if(s.t === "colour") circle(x, y, size * 1.5, COLS[s.v]);
+  else txt(String(s.v), x, y, size * 3.2, "#ffffff", "center", 700);
+  ctx.globalAlpha = a;
+}
+function stimKey(t){
+  return function(ev){
+    var k = String(ev.key).toLowerCase();
+    if(t === "arrow") return arrowKey(ev);
+    if(t === "colour") return COL_KEYS[k];
+    if(t === "number") return { "1": 1, "2": 2, "3": 3, "4": 4 }[k];
+    if(t === "letter") return { a: "A", b: "B", c: "C", d: "D" }[k];
+  };
+}
+var LEG_X = [-0.27, -0.09, 0.09, 0.27];
+function legendVals(t){ return t === "arrow" ? ["L", "U", "D", "R"] : STIM_VALS[t]; }
+function stimLegend(t, y){
+  legendVals(t).forEach(function(v, i){
+    var x = LEG_X[i]; sq(x, y, 0.1, "#1b2029", "#5d6574", 2);
+    stimGlyph({ t: t, v: v }, x, y - (t === "colour" || t === "arrow" ? 0.012 : 0), 0.02);
+    if(t === "colour") txt(v.charAt(0).toUpperCase(), x, y + 0.036, 0.024, "#8f98a8");
+    if(t === "arrow") txt({ L: "←", U: "↑", D: "↓", R: "→" }[v], x, y + 0.036, 0.026, "#8f98a8");
+  });
+}
+function stimPointer(t, y){
+  return function(px, py){
+    if(Math.abs(py - y) > 0.06) return undefined;
+    var vs = legendVals(t); for(var i = 0; i < 4; i++){ if(Math.abs(px - LEG_X[i]) < 0.07) return vs[i]; }
+    return undefined;
+  };
+}
+function stimAsk(t, y, timeout){ return ask({ key: stimKey(t), pointer: stimPointer(t, y), timeout: timeout }); }
+function stimHowTo(mode){
+  var h = "";
+  if(mode === "arrow" || mode === "all") h += "arrow: press the arrow key it pointed (← ↑ → ↓)";
+  var parts = [];
+  if(mode === "colour" || mode === "combo" || mode === "all") parts.push("colour (red, blue, green, yellow): press <b>R, B, G or Y</b>");
+  if(mode === "number" || mode === "combo" || mode === "all") parts.push("number (1 to 4): press that number key");
+  if(mode === "letter" || mode === "combo" || mode === "all") parts.push("letter (A to D): press that letter key");
+  if(mode === "arrow") return "Press the arrow key (← ↑ → ↓) for the direction it pointed.";
+  var list = (h ? [h] : []).concat(parts);
+  return "Report what it was, depending on its type: " + list.join("; ") + ". You can also click the answer boxes that appear. The answer boxes show which keys to use.";
+}
+
+/* ================= SACCADE SEQUENCE MEMORY ================= */
+DRILL_ID = "saccade-sequence-memory";
+var DELAYS = [650, 600, 560, 520, 490, 450, 420, 380, 340, 300];   // ms from the ring landing to the symbol flash; shorter = faster eye jump needed
+var LENS   = [1, 2, 3, 4, 5, 5, 6, 6, 7, 7];                        // jumps in one series at each level (used when "Ladder" is chosen)
+function seriesLen(level){ var v = $("optSeries").value; return v === "auto" ? LENS[level - 1] : +v; }
+function seqWord(s){ return s.t === "arrow" ? ARROW_WORD[s.v] : String(s.v); }
+window.SPEC = {
+  name: "Saccade Sequence Memory", defaultLevel: 2,
+  levelText: function(i){ return LENS[i - 1] + " jump" + (LENS[i - 1] > 1 ? "s" : "") + ", symbol after " + DELAYS[i - 1] + " ms"; },
+  rules: function(L, memN, mode){
+    mode = mode || "arrow"; var rev = $("optOrder").value === "rev", fixed = $("optSeries").value !== "auto";
+    var what = { arrow: "an arrow", colour: "a coloured dot (red, blue, green or yellow)", number: "a number from 1 to 4", letter: "a letter from A to D", combo: "a coloured dot, a number or a letter", all: "an arrow, a coloured dot, a number or a letter" }[mode];
+    var h = "<ul><li>A gold ring jumps from place to place, <b>" + (fixed ? $("optSeries").value : "1 to 7") + " jump" + ((fixed && $("optSeries").value === "1") ? "" : "s") + " in a row</b> (the number grows with the level). Look at it as fast as you can after every jump.</li>" +
+      "<li>Each time it lands, " + what + " flashes inside it for a split second. <b>Do not answer yet.</b> Just remember each one.</li>" +
+      "<li>When the series ends comes the <b>answer test</b>: you are asked for the symbols one at a time, " + (rev ? "<b>in reverse</b>, last one first" : "<b>in the order they appeared</b>") + ". " + stimHowTo(mode) + "</li>" +
+      "<li>A series counts as correct only if <b>every</b> symbol is right and in the right place in the order. Your partly right answers are also recorded.</li>";
+    if(L.att) h += "<li><b>Selective attention:</b> blue-grey rings flash their own symbols too. Ignore them. Only the warm-coloured ring counts.</li>";
+    if(L.inh) h += "<li><b>Response inhibition:</b> sometimes the ring turns <b style='color:#e8604c'>red</b> as its symbol flashes. A red-ring symbol is a decoy: <b>leave it out of your answers</b> and do not remember it. (This is about the ring, not about a red symbol inside it.)</li>";
+    return h + "</ul>";
+  },
+  trial: async function(level, st, practice){
+    var L = st.L, D = DELAYS[level - 1], mode = st.stim || "arrow", n = seriesLen(level), rev = ($("optOrder").value === "rev");
+    var A = [[-0.64, -0.28], [0.64, -0.28], [-0.64, 0.28], [0.64, 0.28], [0, -0.36], [0, 0.36], [-0.3, 0], [0.3, 0]];
+    if(!st.cur) st.cur = [0, 0];
+    var cur = st.cur, steps = [], prev = cur, i;
+    for(i = 0; i < n; i++){
+      var nx; do{ nx = pick(A); }while(Math.hypot(nx[0] - prev[0], nx[1] - prev[1]) < 0.5);
+      var dis = [];
+      if(L.att){ var pool = shuffle(A.filter(function(p){ return p !== nx && Math.hypot(p[0] - nx[0], p[1] - nx[1]) > 0.3; })); dis = pool.slice(0, 3).map(function(p){ return { p: p, s: stimPick(mode) }; }); }
+      steps.push({ p: nx, sym: stimPick(mode), nogo: !!(L.inh && Math.random() < st.nogoP), dis: dis }); prev = nx;
+    }
+    if(steps.every(function(s){ return s.nogo; })) steps[Math.floor(Math.random() * steps.length)].nogo = false;   // at least one symbol is always asked for
+    var keep = steps.filter(function(s){ return !s.nogo; }), order = rev ? keep.slice().reverse() : keep, m = order.length;
+    st.cur = prev; B.truth = { seq: steps.map(function(s){ return String(s.sym.v) + (s.nogo ? "*" : ""); }), asked: order.map(function(s){ return String(s.sym.v); }) };
+    function rings(s, col, glyph, mask){
+      s.dis.forEach(function(d){ circle(d.p[0], d.p[1], 0.04, null, "#6b7a99", 3); if(glyph) stimGlyph(d.s, d.p[0], d.p[1], 0.016, true); if(mask) sq(d.p[0], d.p[1], 0.036, "#3b4558"); });
+      circle(s.p[0], s.p[1], 0.04, null, col, 3.5); if(glyph) stimGlyph(s.sym, s.p[0], s.p[1], 0.016, false); if(mask) sq(s.p[0], s.p[1], 0.036, "#5d6574");
+    }
+    await show(function(){ circle(cur[0], cur[1], 0.04, null, "#f3b62d", 3); });
+    await wait(700 + Math.random() * 400);
+    for(i = 0; i < n; i++){
+      var s = steps[i];
+      await show(function(){ rings(s, "#f3b62d"); });
+      await wait(D);
+      await show(function(){ rings(s, s.nogo ? "#e8604c" : "#f3b62d", true); });
+      await wait(120);
+      await show(function(){ rings(s, "#f3b62d", false, true); });
+      await wait(100);
+    }
+    await show(function(){}); await wait(350);
+    // ---- the answer test ----
+    var LY = 0.1, got = [], rts = [], k;
+    for(k = 0; k < m; k++){
+      var item = order[k], askT = item.sym.t, kk = k;
+      var prompt = "Symbol " + (k + 1) + " of " + m + (rev ? " (counting back from the end)" : "") + ": which " + (mode === "arrow" ? "arrow" : STIM_NAME[askT]) + "?";
+      await show(function(){
+        txt(prompt, 0, -0.1, 0.032, "#e9ecf1"); stimLegend(askT, LY);
+        got.forEach(function(g, j){ var x = (j - (m - 1) / 2) * 0.07; if(g.a) stimGlyph({ t: g.t, v: g.a.v }, x, -0.3, 0.012, true); else txt("–", x, -0.3, 0.03, "#5d6574"); });
+      });
+      var a = await stimAsk(askT, LY, 7000);
+      got.push({ t: askT, a: a }); if(a) rts.push(a.rt);
+    }
+    var oks = order.map(function(it, j){ var g = got[j]; return !!g.a && String(g.a.v) === String(it.sym.v); }), nOk = oks.filter(Boolean).length, all = nOk === m;
+    // feedback: the right symbols in the order you were asked, green if you had it, red if not
+    var fbMs = practice ? 2200 : 1300;
+    await show(function(){
+      txt(all ? "All " + m + " right" : nOk + " of " + m + " right", 0, -0.14, 0.04, all ? "#3ecf8e" : "#e8604c");
+      order.forEach(function(it, j){
+        var x = (j - (m - 1) / 2) * 0.13; sq(x, 0, 0.1, "#1b2029", oks[j] ? "#3ecf8e" : "#e8604c", 3); stimGlyph(it.sym, x, 0, 0.02);
+        if(!oks[j]) txt(got[j].a ? "you: " + seqWord({ t: it.sym.t, v: got[j].a.v }) : "too slow", x, 0.09, 0.022, "#8f98a8");
+      });
+      txt("in the order you were asked", 0, 0.2, 0.024, "#5d6574");
+    });
+    await wait(fbMs);
+    return { kind: "go", correct: all, rt: rts.length ? median(rts) : null, series: n, items: m, itemsOk: nOk, decoys: n - m, order: rev ? "reverse" : "forward",
+             shown: steps.map(function(s){ return String(s.sym.v) + (s.nogo ? "*" : ""); }).join(" "), asked: order.map(function(s){ return String(s.sym.v); }).join(" "), answered: got.map(function(g){ return g.a ? String(g.a.v) : "-"; }).join(" ") };
+  }
+};
+
+wire();
+})();
+</script>
+</body>
+</html>

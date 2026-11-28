@@ -1,0 +1,33 @@
+STARTING POINT ONLY. This is not legal advice. Have a lawyer or your club review it, and adjust it to your state and league rules.
+
+BRAIN PERFORMANCE NEW YORK: HOME TRAINING PARENT / GUARDIAN CONSENT
+
+Athlete name: ______________________      Athlete age: ______
+
+What this is
+Your child has been invited to do short vision and thinking drills on a computer at home. The coach assigns the drills.
+
+What information is collected
+- Your child's name and (optional) team group.
+- The results of each drill (for example accuracy and level reached), the date and time, and basic information about the screen
+  used (screen size, window size, approximate refresh rate, browser type).
+- Nothing else. No camera, no microphone, no location, and no payment information.
+
+Who can see it
+Only the coach/administrator. Other athletes cannot see your child's name or results.
+(Add here anyone else who will see it, such as other coaches, and any companies that host the data.)
+
+Where it is kept
+In an online database (hosted by Supabase) and a website (hosted by Netlify). (Add how long you keep data.)
+
+Your choices
+- Taking part is voluntary. Your child can stop at any time.
+- You can ask to see, correct or delete your child's information at any time by contacting: ______________________
+- You can withdraw consent at any time. The coach will switch off the login.
+
+What this is not
+These drills are training tools, not medical tests and not a diagnosis. Results are only a rough guide.
+
+I am the parent / legal guardian of the athlete named above and I consent to the collection and use of their information as described.
+
+Parent / guardian name: ______________________   Signature: ______________________   Date: ____________

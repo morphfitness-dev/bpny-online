@@ -1,0 +1,115 @@
+BPNY ONLINE: setup guide (coach-run, athletes train at home with a code)
+========================================================================
+
+WHAT THIS IS
+- A separate build. Your current hub (bpny-hub.html / BPNY-Training-App.html) is not changed and not needed.
+- Two pages: index.html (athletes: type a code, tap today's session on the calendar and it starts) and admin.html (you:
+  athletes, consent, workouts, calendar, results graphs, streaks and rewards). Hosted on Netlify. Logins, schedules and
+  scores live in a Supabase database.
+- Athletes see only their own schedule, streak, badges, graphs and results. No board, no other athletes.
+- You build workouts (bundles of drills with settings), then click days on the calendar to schedule them for one athlete,
+  a group, or everyone, optionally repeating weekly.
+- Streak = scheduled sessions finished / scheduled sessions over the last 28 days. Only scheduled days count; it never resets.
+- Brand-new drills are still built by Claude and added by copying the drill file into the drills folder.
+
+WHAT I TESTED, AND WHAT I COULD NOT
+- Tested: the database rules (SQL) on a local PostgreSQL 16 copy: code login, consent block, an athlete cannot read
+  other athletes' data or any table directly, lockout after repeated wrong codes, new-code sign-out, admin-only functions.
+- Tested: both pages in Chromium against a stand-in backend: create athletes, consent gate, assign, athlete login by code,
+  drills run and report, results save, offline queue, CSV, code reset, chart.
+- NOT tested: the pages talking to your real Supabase project (I cannot reach it from my workspace). That is why the admin
+  page has a Setup check tab. Run it after steps 1 to 6. If anything fails, tell me exactly what it says.
+- NOT tested on a Chromebook, Safari, Firefox, phones, a projector or a big TV.
+- Supabase and Netlify menu names below are from my memory and may have changed. Treat them as guides and verify.
+
+STEP 1  Supabase project
+  Make a project (a new one named "bpny" keeps this apart from anything else). Free plan limits (how many projects,
+  pausing when unused, backups) are not something I can confirm: check supabase.com/pricing before real use.
+
+STEP 2  Create the tables
+  Supabase > SQL Editor > New query. Paste the whole of setup/1-schema.sql, press Run. It should finish without errors.
+
+STEP 2b Add calendar, streaks and rewards
+  Same place: SQL Editor > New query. Paste the whole of setup/3-schedule-streaks.sql and Run. (Run step 2 first. Safe to run again.)
+
+STEP 2c Add round-by-round storage
+  Same place: SQL Editor > New query. Paste the whole of setup/4-trials.sql and Run. (Run steps 2 and 2b first. Safe to run again.)
+
+STEP 3  Make yourself admin
+  a) Supabase > Authentication > Users > Add user. Use your email and a long, unique password. Choose the option that
+     skips email confirmation if offered.
+  b) SQL Editor: open setup/2-make-me-admin.sql, replace PUT-YOUR-ADMIN-EMAIL-HERE with that email, Run.
+     It should show one row with your email.
+
+STEP 4  Turn on anonymous sign-ins
+  Supabase > Authentication > Sign In / Providers (the name may differ) > allow anonymous sign-ins.
+  Athletes use this behind the scenes: they are signed in anonymously, then their code links that browser to their record.
+  Leave "allow new users to sign up" as it is. (Strangers who sign up get no access to anything, because every table is
+  locked to admins. I am not sure whether turning sign-ups off would also block anonymous sign-ins, so do not change it
+  unless the Setup check still passes afterwards.)
+
+STEP 5  Put your two project values in config.js
+  Supabase > Project Settings > API (or "API Keys"). Copy the Project URL and the public key (called "anon" or
+  "publishable"). Paste them into config.js, replacing the YOUR-... text. NEVER paste the "service_role" or "secret" key
+  anywhere in these files. The public key is meant to be visible; the database rules are what protect the data.
+
+STEP 6  Put the site on Netlify
+  Netlify > Add new site > Deploy manually (drag and drop). Drag the whole bpny-online folder in (not a zip). Netlify gives
+  you a web address. The athlete page is that address; the admin page is that address plus /admin.html.
+  Every time you change a file (for example config.js), deploy the folder again.
+
+STEP 7  Check it
+  Open /admin.html, log in, open the Setup check tab, press Run check. Everything should say OK.
+  Then Athletes > Add athlete (tick consent), copy the code, open the athlete page in another browser or a private window,
+  type the code, and run one drill. The result should appear under Results.
+
+DAY TO DAY
+- Add athlete: records name, group, parent name, and consent (checkbox, date, note). The 12-character code is shown ONCE.
+  Only a scrambled version is stored. Lost code: use New code (the old code and any signed-in devices stop working).
+- No consent recorded = that athlete cannot log in and cannot be assigned drills.
+- Workouts tab: build a bundle of drills with settings, in order, and save it. Edit / Duplicate / Delete. Changing a workout
+  later does not change sessions already on the calendar.
+- Calendar tab: 1) pick who (one athlete, a group, or everyone), 2) pick a workout, 3) click days. Each click saves at once.
+  Tick "repeat every week for 4 weeks" first to add the same day for 4 weeks. Click the x on a chip to remove it (not allowed
+  once an athlete has started that session; past days cannot be scheduled).
+- Athletes: Home (streak %, today's session, badges), Schedule (month calendar: tapping today's session starts it right away,
+  drill after drill with a short countdown), Progress (a one-drill graph of accuracy, response time and spread for each run,
+  and a monthly graph of all drills).
+- Today only: a session can be started on its own day. Future days are locked. A missed day stays missed (no catch-up).
+- Streaks & rewards tab: the rules, an optional reward text per badge (shown to athletes), and a table of every athlete's
+  streak, badges, and a checkbox to mark a reward as given.
+- The first time on a device each drill shows its instructions; later runs start by themselves.
+- Results tab: filters, run-by-run graph, monthly graph, and two downloads (both follow the filters):
+    Summary CSV: one row per finished drill. Columns: when, athlete, drill, session, session_date, step, level, level_label,
+    accuracy, accuracy_label, level_2, level_2_label, accuracy_2, accuracy_2_label (the memory half of the dual-task drills),
+    time_mean_ms, time_spread_ms (standard deviation), time_kind, time_n, one x_ column for every drill-specific number
+    (for example x_plays, x_correct, x_goAccuracy), then refresh_hz, screen, window, seconds, settings_json, result_id.
+    Round-by-round CSV: one row per round or trial, with the athlete, drill, session, refresh rate and the drill's own
+    fields (trial_no, level, correct, rt or answerRt, hits, memory scores...). The time_unit_for_rt_fields column says whether
+    rt/answerRt are in seconds or milliseconds (stop-and-go, pass-or-hold, saccade and peripheral trainers use milliseconds;
+    the others use seconds). Saccade and peripheral trainers store up to 400 trials per run; a run larger than the size limit
+    keeps the first part (the summary then shows trialsKept / trialsTotal).
+  Round-by-round data exists only for drills finished after this update. The baseline battery saves its summary only.
+- Setup check tab: checks and a full backup (JSON), which includes the round-by-round data.
+- Timing (response time and spread) is recorded for sessions done after this version. Older results have none.
+- If the internet drops while an athlete finishes a drill, the result is kept on that device and uploaded later.
+
+LIMITS AND THINGS TO KNOW
+- Home scores are not directly comparable between homes: screen size, refresh rate, brightness, window size, distance
+  and room light all change flash and timing drills. Each result stores the screen size, window size and an estimated
+  refresh rate so you can see differences (the chart hollows dots recorded at an unusual refresh rate). Compare an athlete
+  with themselves on the same setup. You cannot verify that the athlete did the work or looked where they should.
+- Laptop to TV or projector: I assumed the athlete uses the laptop keyboard and trackpad or mouse. Several drills need
+  mouse clicks (the trackers) and number keys. A PlayStation controller is NOT supported. If the console is meant to be
+  the input or display device, tell me how, and what it would need.
+- Not built: two-factor login for the admin (use a long unique password), email or text reminders, notifications, a
+  leaderboard for athletes, live updating (press Refresh), editing drills inside the site.
+- Guessing the code: 12 characters from 31 symbols (roughly 59 bits). Wrong guesses are limited per browser and for the whole
+  site. A determined attacker who could create unlimited anonymous sessions could still trip the site-wide limit and lock
+  out everyone for 10 minutes. I accepted that trade-off. I am not a security professional: have the setup reviewed before
+  relying on it for real athlete data.
+- Privacy and consent: this stores minors' names and performance data. The parent consent template is a starting point only
+  and is not legal advice. Check state rules and your club's requirements, keep a record of consent, and delete an athlete's
+  data when asked (Athletes > Delete removes the athlete, assignments and results).
+- Keep backups (Setup check > Download backup). Treat the backup file as private.
+- This build keeps its own data. Results already in your current hub's browser storage are not copied over.

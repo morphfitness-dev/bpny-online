@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baseline Battery</title>
+<style>
+  :root{
+    --bg:#0c0e13; --panel:#141821; --panel2:#1b2029; --line:#262c38;
+    --text:#e9ecf1; --dim:#8f98a8; --faint:#5d6574;
+    --gold:#f3b62d; --good:#3ecf8e; --bad:#e8604c;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap{ max-width:1100px; margin:0 auto; padding:22px 18px 50px; }
+  h1{ font-size:21px; margin:0 0 5px; font-weight:650; }
+  .sub{ color:var(--dim); font-size:14px; margin:0 0 16px; max-width:720px; line-height:1.5; }
+  .num{ font-variant-numeric:tabular-nums; }
+
+  .stage{
+    position:relative; width:min(100%, calc(66vh * 16 / 10)); aspect-ratio:16/10; margin:0 auto;
+    background:#090b0f; border:1px solid var(--line); border-radius:12px; overflow:hidden;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .stage:fullscreen{ width:100vw; height:100vh; aspect-ratio:auto; border:none; border-radius:0; }
+  .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  .hud{
+    position:absolute; left:0; right:0; top:0; padding:12px 18px; display:flex; justify-content:space-between; gap:10px;
+    pointer-events:none; font-size:12px; color:var(--dim);
+  }
+  .hud .item{ display:flex; flex-direction:column; gap:2px; }
+  .hud .k{ text-transform:uppercase; letter-spacing:.6px; font-size:10.5px; color:var(--faint); }
+  .hud .v{ font-size:16px; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .hud .v small{ color:var(--dim); font-weight:400; font-size:12px; }
+
+  .msgbar{
+    position:absolute; left:0; right:0; bottom:0; padding:12px 18px; min-height:60px;
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    font-size:14.5px; color:var(--text);
+  }
+  .msgbar[hidden]{ display:none; }
+  .msgbar .txt{ flex:1; line-height:1.4; }
+  .msgbar .txt.good{ color:var(--good); }
+  .msgbar .txt.bad{ color:var(--bad); }
+
+  .btn{
+    background:var(--gold); color:#1b1405; border:none; border-radius:8px; padding:10px 20px;
+    font-size:14px; font-weight:650; cursor:pointer; font-family:inherit; white-space:nowrap;
+  }
+  .btn:hover{ filter:brightness(1.08); }
+  .btn.ghost{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .btn.ghost:hover{ border-color:var(--dim); filter:none; }
+  .btn:focus-visible, select:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .overlay{
+    position:absolute; inset:0; background:rgba(8,10,14,.86); display:flex; align-items:center; justify-content:center;
+    padding:16px; overflow:auto;
+  }
+  .overlay[hidden]{ display:none; }
+  .card{
+    width:min(540px,100%); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:22px 24px;
+  }
+  .card.wide{ width:min(640px,100%); }
+  .card h2{ margin:0 0 10px; font-size:18px; }
+  .card p{ margin:0 0 12px; color:var(--dim); font-size:13.5px; line-height:1.55; }
+  .card ul{ margin:0 0 14px; padding-left:18px; color:var(--dim); font-size:13.5px; line-height:1.6; }
+  .opts{ display:flex; gap:14px; flex-wrap:wrap; margin:14px 0 18px; }
+  .opts label{ font-size:12px; color:var(--dim); display:block; margin-bottom:5px; }
+  .opts select{
+    background:#0e1117; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13.5px; font-family:inherit;
+  }
+  .opts .small{ font-size:11.5px; color:var(--faint); margin-top:5px; max-width:240px; }
+
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:14px 0; }
+  .stat{ background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:11px 13px; }
+  .stat .k{ font-size:11px; color:var(--faint); text-transform:uppercase; letter-spacing:.5px; }
+  .stat .v{ font-size:21px; font-weight:650; margin-top:3px; font-variant-numeric:tabular-nums; }
+  table{ width:100%; border-collapse:collapse; font-size:13px; margin:6px 0 16px; }
+  th{ text-align:left; color:var(--faint); font-weight:500; font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td{ padding:8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .bar{ display:inline-block; height:7px; background:var(--gold); border-radius:4px; vertical-align:middle; margin-right:8px; opacity:.85; }
+  .ok{ color:var(--good); font-weight:600; }
+  .no{ color:var(--bad); font-weight:600; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; justify-content:center; }
+  .foot{ text-align:center; color:var(--faint); font-size:12.5px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Baseline Battery</h1>
+  <p class="sub">Seven short tests at fixed difficulty: saccades, peripheral vision, object tracking, working memory, response inhibition, rule switching and sustained attention. Run it once as a starting point and again later to see change.</p>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+
+    <div class="hud" id="hud">
+      <div class="item"><span class="k">Test</span><span class="v" id="hTest">–</span></div>
+      <div class="item"><span class="k">Phase</span><span class="v" id="hPhase">–</span></div>
+      <div class="item"><span class="k">Progress</span><span class="v" id="hProg">–</span></div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>How it works</h2>
+        <ul>
+          <li>Each test explains itself first, with a few practice items.</li>
+          <li>Saccades, peripheral vision and object tracking use a <b>staircase</b>: they get harder after two right answers in a row and easier after a miss, to find the hardest level you can do about 70% of the time. Everything else has fixed difficulty. (Choose "Fixed difficulty" below for the old version.)</li>
+          <li>Use a keyboard. Sit at the same distance each time. Use fullscreen if you can.</li>
+          <li>Full version: roughly 15 to 20 minutes (my estimate, not timed with athletes).</li>
+        </ul>
+        <div class="opts">
+          <div>
+            <label for="optTests">Tests to run</label>
+            <select id="optTests">
+              <option value="all" selected>All seven</option>
+              <option value="saccade">Saccades only</option>
+              <option value="periph">Peripheral vision only</option>
+              <option value="mot">Object tracking only</option>
+              <option value="corsi">Working memory only</option>
+              <option value="gng">Response inhibition only</option>
+              <option value="switch">Rule switching only</option>
+              <option value="pvt">Sustained attention only</option>
+            </select>
+          </div>
+          <div>
+            <label for="optLength">Version</label>
+            <select id="optLength">
+              <option value="full" selected>Full</option>
+              <option value="short">Short (fewer trials, less reliable)</option>
+            </select>
+            <div class="small">Only compare a full run with a full run, and a short run with a short run.</div>
+          </div>
+          <div>
+            <label for="optMethod">Difficulty method</label>
+            <select id="optMethod">
+              <option value="stair" selected>Staircase (finds each athlete's threshold)</option>
+              <option value="fixed">Fixed difficulty (old method)</option>
+            </select>
+            <div class="small">Staircase applies to saccades, peripheral vision and object tracking. Other tests are unchanged. Do not compare staircase results with fixed-difficulty results.</div>
+          </div>
+        </div>
+        <button class="btn" id="startBtn">Start battery</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="infoOverlay" hidden>
+      <div class="card wide" id="infoCard"></div>
+    </div>
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Stop</button>
+  </div>
+  <p class="foot">Timing runs in your browser, so reaction times are relative to this device, not lab-grade. Screen size and sitting distance change what these tests demand.</p>
+</div>
+<script>
+(function(){
+"use strict";
+
+/* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+window.addEventListener("message", function(ev){
+  var m = ev.data;
+  if(!m || m.bpnyConfig !== true) return;
+  try{
+    var s = m.settings || {};
+    Object.keys(s).forEach(function(id){
+      var el = document.getElementById(id);
+      if(!el || el.tagName !== "SELECT") return;
+      var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+      if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+    });
+    if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+  }catch(e){}
+});
+
+/* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+function bpnyReport(p){
+  try{
+    var msg = { bpny: true, drill: "baseline-battery", payload: p };
+    if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+    window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+  }catch(e){}
+}
+
+/* ================= SETTINGS ================= */
+/* Every test here has FIXED difficulty on purpose, so a retest is comparable with the first run.
+   Timings and sizes are first guesses and have not been checked against athletes or against any published norms. */
+var CFG = {
+  SACCADE_DELAYS: [450, 300],   // ms between the dot landing and the arrow flash: longer / shorter
+  SACCADE_FLASH: 120,           // ms the arrow is visible
+  MOT_BALLS: 8, MOT_TARGETS: 3, MOT_SPEED: 0.30, MOT_CUE_MS: 2000, MOT_MOVE_MS: 7000,
+  PERIPH_ECC_FULL: [0.3, 0.6, 0.9], PERIPH_ECC_SHORT: [0.45, 0.9], PERIPH_FLASH: 120,
+  CORSI_MIN: 2, CORSI_MAX: 9, CORSI_LIT_MS: 700, CORSI_GAP_MS: 300,
+  PVT_SECONDS_FULL: 120, PVT_SECONDS_SHORT: 60, PVT_LAPSE_MS: 500,
+  GNG_TRIALS_FULL: 80, GNG_TRIALS_SHORT: 48, GNG_NOGO: 0.25, GNG_STIM_MS: 500, GNG_WINDOW_MS: 900,
+  SWITCH_TRIALS_FULL: 48, SWITCH_TRIALS_SHORT: 32
+};
+
+/* ---------- staircase: 2-down / 1-up, converges near 70.7% correct (Levitt 1971; please verify). Steps are multiplicative; big until 2 reversals, then small. ---------- */
+function Stair(name, o){
+  this.name = name; this.v = o.start; this.min = o.min; this.max = o.max; this.hard = o.hard; this.big = o.big; this.small = o.small;
+  this.maxTrials = o.maxTrials; this.maxRev = o.maxRev; this.streak = 0; this.last = 0; this.revs = []; this.hist = []; this.n = 0; this.floorHits = 0; this.ceilHits = 0;
+  this.invalid = 0; this.done = false; this.stop = ""; B.stair = this;
+}
+Stair.prototype.update = function(ok, extra){
+  var cur = this.v, dir = 0, rev = false; this.n++; this.hist.push(cur);
+  if(ok){ this.streak++; if(this.streak >= 2){ this.streak = 0; dir = 1; } } else { this.streak = 0; dir = -1; }
+  if(dir){
+    if(this.last && dir !== this.last){ rev = true; this.revs.push(cur); }
+    this.last = dir;
+    var f = this.revs.length < 2 ? this.big : this.small, nv = cur * ((dir * this.hard) > 0 ? f : 1 / f);
+    if(nv > this.max){ nv = this.max; if(dir * this.hard > 0) this.ceilHits++; else this.floorHits++; }
+    else if(nv < this.min){ nv = this.min; if(dir * this.hard > 0) this.ceilHits++; else this.floorHits++; }
+    this.v = nv;
+  }
+  var row = { test: this.name, trial_no: this.n, level: Math.round(cur * 1000) / 1000, correct: !!ok, reversal: rev }; if(extra) for(var k in extra) row[k] = extra[k];
+  B.stairRows.push(row);
+  if(this.revs.length >= this.maxRev){ this.done = true; this.stop = "reversals"; }
+  else if(this.n >= this.maxTrials){ this.done = true; this.stop = "max trials"; }
+  else if(this.floorHits >= 3){ this.done = true; this.stop = "could not do the easiest level"; }
+  else if(this.ceilHits >= 3){ this.done = true; this.stop = "reached the hardest level"; }
+};
+Stair.prototype.summary = function(){
+  var use = this.revs.length >= 6 ? this.revs.slice(2) : (this.revs.length >= 4 ? this.revs : null), reliable = !!use;
+  if(!use) use = this.hist.slice(-6);
+  var g = use.length ? Math.exp(use.reduce(function(a, x){ return a + Math.log(x); }, 0) / use.length) : null;
+  return { threshold: g === null ? null : Math.round(g * 1000) / 1000, reliable: reliable, reversals: this.revs.length, trials: this.n, stop: this.stop || "incomplete", floorHits: this.floorHits, ceilHits: this.ceilHits, invalid: this.invalid };
+};
+
+var $ = function(id){ return document.getElementById(id); };
+var cv = $("c"), ctx = cv.getContext("2d"), stage = $("stage");
+var W = 800, H = 500, DPR = 1;
+var B = { method: "stair", stairRows: [], alive: false, onKey: null, onPointer: null, cancel: null, drawFn: null, res: {}, done: [], mode: "full", list: [] };
+window.__bb = B;
+var ABORT = { abort: true };
+
+/* ---------- canvas ---------- */
+function resize(){
+  var r = stage.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 60); });
+function X(x){ return W / 2 + x * H; }
+function Y(y){ return H / 2 + y * H; }
+function R(r){ return r * H; }
+function circle(x, y, r, fill, stroke, lw){ ctx.beginPath(); ctx.arc(X(x), Y(y), R(r), 0, 6.2832); if(fill){ ctx.fillStyle = fill; ctx.fill(); } if(stroke){ ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function sq(x, y, s, fill, stroke, lw){ ctx.beginPath(); ctx.rect(X(x) - R(s) / 2, Y(y) - R(s) / 2, R(s), R(s)); if(fill){ ctx.fillStyle = fill; ctx.fill(); } if(stroke){ ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function txt(s, x, y, size, color, align, weight){ ctx.font = (weight || 600) + " " + Math.max(8, Math.round(size * H)) + "px system-ui,-apple-system,Segoe UI,sans-serif"; ctx.fillStyle = color || "#e9ecf1"; ctx.textAlign = align || "center"; ctx.textBaseline = "middle"; ctx.fillText(s, X(x), Y(y)); }
+function cross(x, y, s, color){ ctx.strokeStyle = color || "#8f98a8"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(x) - R(s), Y(y)); ctx.lineTo(X(x) + R(s), Y(y)); ctx.moveTo(X(x), Y(y) - R(s)); ctx.lineTo(X(x), Y(y) + R(s)); ctx.stroke(); }
+function tri(x, y, dir, s, color){
+  var p = { U: [[0, -1], [-0.85, 0.75], [0.85, 0.75]], D: [[0, 1], [-0.85, -0.75], [0.85, -0.75]], L: [[-1, 0], [0.75, -0.85], [0.75, 0.85]], R: [[1, 0], [-0.75, -0.85], [-0.75, 0.85]] }[dir];
+  ctx.beginPath(); p.forEach(function(q, i){ var px = X(x) + q[0] * R(s), py = Y(y) + q[1] * R(s); if(i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); ctx.fillStyle = color || "#fff"; ctx.fill();
+}
+function loop(t){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#090b0f"; ctx.fillRect(0, 0, W, H);
+  if(B.drawFn){ try{ B.drawFn(t); }catch(e){} }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- timing and input ---------- */
+function SPD(){ return window.__bbSpeed || 1; }   // test hook only; always 1 in real use
+function frame(){ return new Promise(function(r){ requestAnimationFrame(function(){ r(); }); }); }
+function wait(ms){
+  ms = ms * SPD();
+  return new Promise(function(res, rej){ var t0 = performance.now(); (function f(){ if(!B.alive){ rej(ABORT); return; } if(performance.now() - t0 >= ms) res(); else requestAnimationFrame(f); })(); });
+}
+function show(fn){ if(!B.alive) return Promise.reject(ABORT); B.drawFn = fn; return frame(); }
+function ask(o){
+  return new Promise(function(res, rej){
+    var t0 = performance.now(), timer = null;
+    function clear(){ B.onKey = null; B.onPointer = null; B.cancel = null; clearTimeout(timer); }
+    function done(v){ clear(); res(v === null ? null : { v: v, rt: performance.now() - t0 }); }
+    B.cancel = function(){ clear(); rej(ABORT); };
+    if(o.key) B.onKey = function(ev){ var v = o.key(ev); if(v !== undefined) done(v); };
+    if(o.pointer) B.onPointer = function(x, y){ var v = o.pointer(x, y); if(v !== undefined) done(v); };
+    if(o.timeout) timer = setTimeout(function(){ done(null); }, o.timeout * SPD());
+  });
+}
+window.addEventListener("keydown", function(ev){
+  if(!B.alive || !B.onKey) return;
+  if([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(ev.key) >= 0) ev.preventDefault();
+  if(ev.repeat) return;
+  B.onKey(ev);
+});
+cv.addEventListener("pointerdown", function(ev){
+  if(!B.alive || !B.onPointer) return;
+  var r = cv.getBoundingClientRect(); B.onPointer((ev.clientX - r.left - W / 2) / H, (ev.clientY - r.top - H / 2) / H, ev);
+});
+function arrowKey(ev){ return { ArrowLeft: "L", ArrowRight: "R", ArrowUp: "U", ArrowDown: "D" }[ev.key]; }
+function spaceKey(ev){ return ev.key === " " ? true : undefined; }
+
+/* ---------- helpers ---------- */
+function mulberry(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(a, rnd){ rnd = rnd || Math.random; a = a.slice(); for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function rep(v, n){ var a = []; for(var i = 0; i < n; i++) a.push(v); return a; }
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+function median(a){ if(!a.length) return null; a = a.slice().sort(function(x, y){ return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+function sd(a){ if(a.length < 2) return null; var m = mean(a); return Math.sqrt(a.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (a.length - 1)); }
+function pct(n, d){ return d ? Math.round(1000 * n / d) / 10 : null; }
+function r0(x){ return x === null || x === undefined ? null : Math.round(x); }
+function hud(a, b, c){ $("hTest").textContent = a; $("hPhase").textContent = b; $("hProg").textContent = c; }
+
+function info(title, body, btn){
+  return new Promise(function(res, rej){
+    B.drawFn = null; var fin = false;
+    $("infoCard").innerHTML = "<h2>" + title + "</h2>" + body + "<button class='btn' id='infoBtn'>" + (btn || "Start") + "</button>";
+    $("infoOverlay").hidden = false;
+    var b = $("infoBtn");
+    b.addEventListener("click", function(){ if(fin) return; fin = true; $("infoOverlay").hidden = true; B.cancel = null; res(); });
+    setTimeout(function(){ b.focus(); }, 30);
+    B.cancel = function(){ fin = true; $("infoOverlay").hidden = true; B.cancel = null; rej(ABORT); };
+  });
+}
+
+/* ================= TEST 1: SACCADES ================= */
+async function tSaccade(){
+  var short = B.mode === "short", per = short ? 6 : 12;
+  var S = B.method === "stair" ? new Stair("saccade", { start: 500, min: 80, max: 900, hard: -1, big: 1.25, small: 1.12, maxTrials: short ? 24 : 40, maxRev: short ? 6 : 8 }) : null;
+  await info("Saccade test: fast eye jumps",
+    "<ul><li>A gold ring sits on the screen and then <b>jumps</b> somewhere else.</li><li>Look at it as fast as you can. A tiny arrow flashes inside it for a split second.</li><li>Press the arrow key that matches the way the arrow pointed: ← ↑ → ↓.</li><li>If you did not see it, guess. " + (S ? "The arrow comes sooner after each jump when you are right twice in a row, and later after a miss. Up to " + S.maxTrials + " jumps after 4 practice jumps." : "About " + (4 + 2 * per) + " jumps, the first 4 are practice.") + "</li></ul>");
+  var A = [[-0.62, -0.28], [0.62, -0.28], [-0.62, 0.28], [0.62, 0.28], [0, -0.36], [0, 0.36]];
+  var cur = [0, 0];
+  var plan = [450, 450, 300, 300].map(function(d){ return { d: d, prac: true }; })
+    .concat(S ? [] : shuffle(rep(CFG.SACCADE_DELAYS[0], per).concat(rep(CFG.SACCADE_DELAYS[1], per))).map(function(d){ return { d: d, prac: false }; }));
+  var out = [], n = 0;
+  function ring(p){ circle(p[0], p[1], 0.04, null, "#f3b62d", 3); }
+  for(var i = 0; S ? (i < 4 || !S.done) : i < plan.length; i++){
+    var tr = (S && i >= 4) ? { d: Math.round(S.v), prac: false } : plan[i]; if(!tr.prac) n++;
+    hud("Saccades", tr.prac ? "Practice" : "Scored", tr.prac ? (i + 1) + " / 4" : n + (S ? " (up to " + S.maxTrials + ")" : " / " + (plan.length - 4)));
+    var nxt; do{ nxt = pick(A); }while(Math.hypot(nxt[0] - cur[0], nxt[1] - cur[1]) < 0.55);
+    var from = cur.slice(), dir = pick(["L", "R", "U", "D"]); B.truth = dir;
+    await show(function(){ ring(from); });
+    await wait(600 + Math.random() * 400);
+    await show(function(){ ring(nxt); });
+    await wait(tr.d);
+    await show(function(){ ring(nxt); tri(nxt[0], nxt[1], dir, 0.016, "#ffffff"); });
+    await wait(CFG.SACCADE_FLASH);
+    await show(function(){ ring(nxt); sq(nxt[0], nxt[1], 0.036, "#5d6574"); });
+    await wait(100);
+    await show(function(){ ring(nxt); txt("Which way did the arrow point?  ← ↑ → ↓", 0, 0.44, 0.032, "#8f98a8"); });
+    var a = await ask({ key: arrowKey, timeout: 3000 });
+    var ok = !!a && a.v === dir;
+    if(!tr.prac){ out.push({ d: tr.d, ok: ok, rt: a ? a.rt : null }); if(S) S.update(ok, { rt: a ? Math.round(a.rt) : null }); }
+    if(tr.prac){
+      var msg = !a ? "Too slow. Guess if you are not sure." : ok ? "Correct" : "It pointed " + { L: "left", R: "right", U: "up", D: "down" }[dir];
+      await show(function(){ ring(nxt); txt(msg, 0, 0.44, 0.04, ok ? "#3ecf8e" : "#e8604c"); }); await wait(800);
+    }
+    cur = nxt;
+  }
+  var slow = out.filter(function(o){ return o.d === CFG.SACCADE_DELAYS[0]; }), fast = out.filter(function(o){ return o.d === CFG.SACCADE_DELAYS[1]; });
+  return { accLong: S ? null : pct(slow.filter(function(o){ return o.ok; }).length, slow.length), accShort: S ? null : pct(fast.filter(function(o){ return o.ok; }).length, fast.length),
+    accAll: pct(out.filter(function(o){ return o.ok; }).length, out.length), stair: S ? S.summary() : null,
+    rt: r0(median(out.filter(function(o){ return o.ok && o.rt; }).map(function(o){ return o.rt; }))), n: out.length };
+}
+
+/* ================= TEST 2: PERIPHERAL VISION ================= */
+async function tPeriph(){
+  var short = B.mode === "short", ecc = short ? CFG.PERIPH_ECC_SHORT : CFG.PERIPH_ECC_FULL;
+  var S = B.method === "stair" ? new Stair("peripheral", { start: 300, min: 25, max: 500, hard: -1, big: 1.3, small: 1.15, maxTrials: short ? 24 : 40, maxRev: short ? 6 : 8 }) : null;
+  if(S) ecc = [0.6];
+  await info("Peripheral vision test",
+    "<ul><li>Keep your eyes on the <b>+</b> in the middle the whole time.</li><li>For a blink, a <b>number</b> appears in the middle and a <b>bright dot</b> appears somewhere out to the side.</li><li>First press the number (1–9). Then click where the dot was, on the ring of 8 spots (or use the keys Q W E / A D / Z X C laid out the same way).</li><li>Do not look at the dot. The number is there to check that your eyes stayed in the middle. " + (S ? "The flash gets shorter when you are right twice in a row and longer after a miss. Up to " + S.maxTrials + " rounds after 4 practice rounds. Rounds where the number was wrong are not counted." : (4 + 8 * ecc.length) + " rounds, the first 4 are practice.") + "</li></ul>");
+  var KEYS = { d: 0, e: 1, w: 2, q: 3, a: 4, z: 5, x: 6, c: 7 }, KL = ["D", "E", "W", "Q", "A", "Z", "X", "C"];
+  function spot(k, rr){ var a = k * Math.PI / 4; return [Math.cos(a) * rr, -Math.sin(a) * rr]; }
+  function target(k, e){ var a = k * Math.PI / 4; return [Math.cos(a) * e * 0.72, -Math.sin(a) * e * 0.43]; }
+  var plan = [];
+  [0, 3, 5, 6].forEach(function(k, i){ plan.push({ k: k, e: ecc[i % ecc.length], prac: true }); });
+  var sc = []; ecc.forEach(function(e){ for(var k = 0; k < 8; k++) sc.push({ k: k, e: e, prac: false }); });
+  if(!S) plan = plan.concat(shuffle(sc));
+  var out = [], n = 0, lastK = -1;
+  for(var i = 0; S ? (i < 4 || !S.done) : i < plan.length; i++){
+    var tr;
+    if(S && i >= 4){ var kk; do{ kk = Math.floor(Math.random() * 8); }while(kk === lastK); lastK = kk; tr = { k: kk, e: 0.6, prac: false, flash: Math.round(S.v) }; } else tr = plan[i];
+    if(!tr.prac) n++;
+    hud("Peripheral vision", tr.prac ? "Practice" : "Scored", tr.prac ? (i + 1) + " / 4" : n + (S ? " (up to " + (S.maxTrials + S.invalid) + ")" : " / " + sc.length));
+    var digit = 1 + Math.floor(Math.random() * 9), tp = target(tr.k, tr.e); B.truth = { digit: digit, k: tr.k };
+    await show(function(){ cross(0, 0, 0.025); });
+    await wait(700 + Math.random() * 400);
+    await show(function(){ txt(String(digit), 0, 0, 0.1, "#e9ecf1", "center", 700); circle(tp[0], tp[1], 0.032, "#ffe08a"); });
+    await wait(tr.flash || CFG.PERIPH_FLASH);
+    await show(function(){ cross(0, 0, 0.025); txt("What number was in the middle?  (1–9)", 0, 0.42, 0.034, "#8f98a8"); });
+    var d = await ask({ key: function(ev){ return /^[1-9]$/.test(ev.key) ? +ev.key : undefined; }, timeout: 6000 });
+    await show(function(){
+      cross(0, 0, 0.025);
+      for(var k = 0; k < 8; k++){ var s = spot(k, 0.16); circle(s[0], s[1], 0.05, "#1b2029", "#5d6574", 2); txt(KL[k], s[0], s[1], 0.032, "#8f98a8"); }
+      txt("Where was the dot?  Click a spot, or press its key", 0, 0.42, 0.034, "#8f98a8");
+    });
+    var l = await ask({ key: function(ev){ var k = KEYS[String(ev.key).toLowerCase()]; return k; },
+      pointer: function(x, y){ var best = -1, bd = 1; for(var k = 0; k < 8; k++){ var s = spot(k, 0.16), dd = Math.hypot(s[0] - x, s[1] - y); if(dd < bd){ bd = dd; best = k; } } return bd < 0.07 ? best : undefined; }, timeout: 8000 });
+    var dOk = !!d && d.v === digit, lOk = !!l && l.v === tr.k;
+    if(!tr.prac){
+      out.push({ e: tr.e, dOk: dOk, lOk: lOk });
+      if(S){
+        if(dOk) S.update(lOk, { digitOk: true });
+        else { S.invalid++; B.stairRows.push({ test: "peripheral", trial_no: S.n + S.invalid, level: tr.flash, correct: false, invalid: true, digitOk: false }); if(S.invalid >= 12){ S.done = true; S.stop = "centre number missed too often"; } }
+      }
+    }
+    if(tr.prac){
+      await show(function(){ txt((dOk ? "Number correct" : "Number was " + digit) + "  ·  " + (lOk ? "Dot correct" : "Dot was elsewhere"), 0, 0.05, 0.04, lOk && dOk ? "#3ecf8e" : "#e8604c"); circle(tp[0], tp[1], 0.032, "#ffe08a"); });
+      await wait(1200);
+    }
+  }
+  var by = {}; ecc.forEach(function(e){ var s = out.filter(function(o){ return o.e === e; }); by[e] = pct(s.filter(function(o){ return o.lOk; }).length, s.length); });
+  var good = out.filter(function(o){ return o.dOk; });
+  return { stair: S ? S.summary() : null, accAll: pct(out.filter(function(o){ return o.lOk; }).length, out.length), by: by, ecc: ecc,
+    digitAcc: pct(good.length, out.length), accWhenDigitOk: pct(good.filter(function(o){ return o.lOk; }).length, good.length), n: out.length };
+}
+
+/* ================= TEST 3: MULTIPLE OBJECT TRACKING ================= */
+async function tMOT(){
+  var short = B.mode === "short", nTr = short ? 2 : 4, N = CFG.MOT_BALLS, T = CFG.MOT_TARGETS, r = 0.035;
+  var S = B.method === "stair" ? new Stair("mot", { start: 0.22, min: 0.05, max: 0.9, hard: 1, big: 1.4, small: 1.15, maxTrials: short ? 12 : 18, maxRev: short ? 5 : 6 }) : null, spd = CFG.MOT_SPEED;
+  await info("Multiple object tracking",
+    "<ul><li>" + N + " balls sit still. " + T + " of them are highlighted <b>gold</b> for 2 seconds. Remember which.</li><li>All balls turn identical and move for a few seconds.</li><li>When they stop, click the " + T + " balls you were tracking. Click a chosen ball again to un-choose it.</li><li>" + (S ? "Up to " + S.maxTrials + " scored rounds after 1 practice round. The balls move faster when you find all " + T + " twice in a row and slower after a miss." : nTr + " scored rounds, after 1 practice round. Every round moves at the same speed.") + "</li></ul>");
+  var AX = 0.76, AY = 0.36;
+  var hits = 0, total = 0;
+  for(var q = -1; S ? (q < 0 || !S.done) : q < nTr; q++){
+    var prac = q < 0; spd = S ? S.v : CFG.MOT_SPEED; hud("Object tracking", prac ? "Practice" : "Scored", prac ? "1 / 1" : (q + 1) + (S ? " (up to " + S.maxTrials + ")" : " / " + nTr));
+    var balls = [];
+    while(balls.length < N){
+      var c = { x: (Math.random() * 2 - 1) * (AX - 0.05), y: (Math.random() * 2 - 1) * (AY - 0.05) };
+      if(balls.every(function(b){ return Math.hypot(b.x - c.x, b.y - c.y) > 0.13; })){ var a = Math.random() * 6.2832; c.vx = Math.cos(a) * spd; c.vy = Math.sin(a) * spd; balls.push(c); }
+    }
+    var isT = shuffle(rep(true, T).concat(rep(false, N - T))), picks = [], phase = "cue", last = performance.now(); B.truth = { balls: balls, isT: isT };
+    function step(dt){
+      balls.forEach(function(b){ b.x += b.vx * dt; b.y += b.vy * dt; if(b.x > AX - r){ b.x = AX - r; b.vx = -Math.abs(b.vx); } if(b.x < -AX + r){ b.x = -AX + r; b.vx = Math.abs(b.vx); } if(b.y > AY - r){ b.y = AY - r; b.vy = -Math.abs(b.vy); } if(b.y < -AY + r){ b.y = -AY + r; b.vy = Math.abs(b.vy); } });
+      for(var i = 0; i < N; i++) for(var j = i + 1; j < N; j++){
+        var p = balls[i], s = balls[j], dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy);
+        if(d < 2 * r && d > 1e-6){
+          var nx = dx / d, ny = dy / d, rel = (p.vx - s.vx) * nx + (p.vy - s.vy) * ny;
+          if(rel > 0){ p.vx -= rel * nx; p.vy -= rel * ny; s.vx += rel * nx; s.vy += rel * ny; }
+          var ov = (2 * r - d) / 2; p.x -= nx * ov; p.y -= ny * ov; s.x += nx * ov; s.y += ny * ov;
+        }
+      }
+      balls.forEach(function(b){ var sp = Math.hypot(b.vx, b.vy) || 1; b.vx *= spd / sp; b.vy *= spd / sp; });
+    }
+    function arena(){ ctx.strokeStyle = "#262c38"; ctx.lineWidth = 1; ctx.strokeRect(X(-AX), Y(-AY), R(2 * AX), R(2 * AY)); }
+    function draw(){
+      arena(); var now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if(phase === "move") step(dt);
+      balls.forEach(function(b, i){
+        var gold = (phase === "cue" || phase === "fb") && isT[i];
+        circle(b.x, b.y, r, gold ? "#f3b62d" : "#c9ced8");
+        if(phase === "pick" && picks.indexOf(i) >= 0) circle(b.x, b.y, r + 0.012, null, "#4a90ff", 3);
+        if(phase === "fb"){ if(isT[i] && picks.indexOf(i) >= 0) circle(b.x, b.y, r + 0.012, null, "#3ecf8e", 3); else if(isT[i]) circle(b.x, b.y, r + 0.012, null, "#e8604c", 3); else if(picks.indexOf(i) >= 0) circle(b.x, b.y, r + 0.012, null, "#e8604c", 3); }
+      });
+      if(phase === "pick") txt("Click the " + T + " balls you tracked  (" + picks.length + " / " + T + ")", 0, 0.49, 0.03, "#8f98a8");
+    }
+    await show(draw); last = performance.now(); await wait(CFG.MOT_CUE_MS);
+    phase = "move"; last = performance.now(); await wait(prac ? 4000 : CFG.MOT_MOVE_MS);
+    phase = "pick";
+    await ask({ pointer: function(x, y){
+      var bi = -1, bd = 1; balls.forEach(function(b, i){ var d = Math.hypot(b.x - x, b.y - y); if(d < bd){ bd = d; bi = i; } });
+      if(bd > r * 1.7) return undefined;
+      var k = picks.indexOf(bi); if(k >= 0) picks.splice(k, 1); else picks.push(bi);
+      return picks.length >= T ? true : undefined; }, timeout: 25000 });
+    var h = picks.filter(function(i){ return isT[i]; }).length;
+    if(!prac){ hits += h; total += T; if(S) S.update(h === T, { hits: h, speedRel: Math.round(1000 * spd / CFG.MOT_SPEED) / 1000 }); }
+    phase = "fb"; await wait(1800);
+  }
+  return { acc: pct(hits, total), hits: hits, total: total, rounds: S ? S.n : nTr, stair: S ? S.summary() : null };
+}
+
+/* ================= TEST 4: WORKING MEMORY (spatial span) ================= */
+async function tCorsi(){
+  await info("Working memory: remember the order",
+    "<ul><li>Blocks light up gold one at a time. Remember the order.</li><li>Then click the blocks in the <b>same order</b>.</li><li>The sequences get one block longer each time. You get two tries at each length. The test stops after two misses at the same length.</li></ul>");
+  var P = [[-0.6, 0.28], [-0.3, -0.22], [-0.05, 0.3], [0.2, -0.1], [0.48, 0.3], [0.62, -0.28], [-0.62, -0.15], [0.02, -0.34], [0.34, 0.08]];
+  function seq(L, t){ return shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8], mulberry(9000 + L * 17 + t * 131)).slice(0, L); }
+  function blocks(lit, bad, msg){ return function(){ P.forEach(function(p, i){ sq(p[0], p[1], 0.1, i === lit ? "#f3b62d" : i === bad ? "#e8604c" : "#2b3548", "#56637a", 1.5); }); if(msg) txt(msg, 0, 0.46, 0.032, "#8f98a8"); }; }
+  async function run(s){
+    B.truth = { seq: s, P: P };
+    await show(blocks(-1, -1, "Watch")); await wait(900);
+    for(var k = 0; k < s.length; k++){ await show(blocks(s[k], -1, "Watch")); await wait(CFG.CORSI_LIT_MS); await show(blocks(-1, -1, "Watch")); await wait(CFG.CORSI_GAP_MS); }
+    await show(blocks(-1, -1, "Your turn: click them in the same order"));
+    for(var j = 0; j < s.length; j++){
+      var a = await ask({ pointer: function(x, y){ for(var i = 0; i < P.length; i++){ if(Math.abs(P[i][0] - x) < 0.06 && Math.abs(P[i][1] - y) < 0.06) return i; } return undefined; }, timeout: 15000 });
+      if(!a) return false;
+      if(a.v !== s[j]){ await show(blocks(-1, a.v, "Not that one")); await wait(700); return false; }
+      await show(blocks(a.v, -1, "Your turn: click them in the same order")); await wait(150); await show(blocks(-1, -1, "Your turn: click them in the same order"));
+    }
+    await show(blocks(-1, -1, "Correct")); await wait(600); return true;
+  }
+  hud("Working memory", "Practice", "length 2");
+  await run(seq(2, 99));
+  var span = 0, corr = 0, trials = 0;
+  outer: for(var L = CFG.CORSI_MIN; L <= CFG.CORSI_MAX; L++){
+    var fails = 0;
+    for(var t = 0; t < 2; t++){
+      hud("Working memory", "Scored", "length " + L); trials++;
+      var ok = await run(seq(L, t));
+      if(ok){ corr++; span = Math.max(span, L); } else fails++;
+      if(fails === 2) break outer;
+    }
+  }
+  return { span: span, correct: corr, trials: trials };
+}
+
+/* ================= TEST 5: RESPONSE INHIBITION (go / no-go) ================= */
+async function tGNG(){
+  var short = B.mode === "short", n = short ? CFG.GNG_TRIALS_SHORT : CFG.GNG_TRIALS_FULL, nog = Math.round(n * CFG.GNG_NOGO);
+  await info("Response inhibition: press or hold still",
+    "<ul><li>A <b style='color:#3ecf8e'>green circle</b> means press SPACE (or click) as fast as you can.</li><li>A <b style='color:#e8604c'>red square</b> means do NOT press.</li><li>Most are circles, so you will get into a rhythm. Stay fast, but do not press for a square. " + n + " items, 8 practice first.</li></ul>");
+  var lst; do{ lst = shuffle(rep(false, n - nog).concat(rep(true, nog))); }while(/true,true,true/.test(lst.join(",")));
+  var plan = [false, false, true, false, false, true, false, false].map(function(g){ return { ng: g, prac: true }; }).concat(lst.map(function(g){ return { ng: g, prac: false }; }));
+  var out = [], c = 0;
+  for(var i = 0; i < plan.length; i++){
+    var tr = plan[i]; if(!tr.prac) c++;
+    hud("Response inhibition", tr.prac ? "Practice" : "Scored", tr.prac ? (i + 1) + " / 8" : c + " / " + n);
+    await show(function(){ cross(0, 0, 0.02, "#5d6574"); });
+    await wait(500 + Math.random() * 300);
+    B.truth = tr.ng; var onset = 0;
+    await show(function(){
+      if(!onset) onset = performance.now();
+      if(performance.now() - onset > CFG.GNG_STIM_MS * SPD()){ return; }
+      if(tr.ng) sq(0, 0, 0.17, "#e8604c"); else circle(0, 0, 0.09, "#3ecf8e");
+    });
+    var a = await ask({ key: spaceKey, pointer: function(){ return true; }, timeout: CFG.GNG_WINDOW_MS });
+    if(!tr.prac) out.push({ ng: tr.ng, resp: !!a, rt: a ? a.rt : null });
+    if(tr.prac){
+      var good = tr.ng ? !a : !!a, m = tr.ng ? (a ? "Do not press for the red square" : "Good, you held still") : (a ? "Good" : "Too slow. Press for green.");
+      await show(function(){ txt(m, 0, 0, 0.045, good ? "#3ecf8e" : "#e8604c"); }); await wait(800);
+    }
+  }
+  var go = out.filter(function(o){ return !o.ng; }), ng = out.filter(function(o){ return o.ng; });
+  return { commission: pct(ng.filter(function(o){ return o.resp; }).length, ng.length), omission: pct(go.filter(function(o){ return !o.resp; }).length, go.length),
+    rt: r0(mean(go.filter(function(o){ return o.resp; }).map(function(o){ return o.rt; }))), nGo: go.length, nNoGo: ng.length };
+}
+
+/* ================= TEST 6: COGNITIVE FLEXIBILITY (task switching) ================= */
+async function tSwitch(){
+  var short = B.mode === "short", n = short ? CFG.SWITCH_TRIALS_SHORT : CFG.SWITCH_TRIALS_FULL;
+  await info("Cognitive flexibility: switching rules",
+    "<ul><li>A shape appears with a word above it: <b>COLOUR</b> or <b>SHAPE</b>. The word changes from one item to the next.</li><li>COLOUR: green = ← , blue = →.</li><li>SHAPE: circle = ← , square = →.</li><li>Answer fast and accurately. " + n + " items, 6 practice first.</li></ul>");
+  function gen(m){
+    var fl = shuffle(rep(true, Math.floor((m - 1) / 2)).concat(rep(false, m - 1 - Math.floor((m - 1) / 2)))), cur = Math.random() < 0.5 ? "C" : "S", t = [{ task: cur, sw: false }];
+    fl.forEach(function(f){ if(f) cur = cur === "C" ? "S" : "C"; t.push({ task: cur, sw: f }); });
+    return t.map(function(o){ o.col = pick(["G", "B"]); o.shp = pick(["C", "Q"]); return o; });
+  }
+  var plan = gen(6).map(function(o){ o.prac = true; return o; }).concat(gen(n).map(function(o){ o.prac = false; return o; }));
+  var out = [], c = 0;
+  for(var i = 0; i < plan.length; i++){
+    var tr = plan[i]; if(!tr.prac) c++;
+    hud("Cognitive flexibility", tr.prac ? "Practice" : "Scored", tr.prac ? (i + 1) + " / 6" : c + " / " + n);
+    var colr0 = 0; var colr = tr.col === "G" ? "#3ecf8e" : "#4a90ff", correct = tr.task === "C" ? (tr.col === "G" ? "L" : "R") : (tr.shp === "C" ? "L" : "R");
+    B.truth = correct;
+    await show(function(){ cross(0, 0, 0.02, "#5d6574"); }); await wait(350);
+    await show(function(){
+      txt(tr.task === "C" ? "COLOUR" : "SHAPE", 0, -0.26, 0.06, "#f3b62d", "center", 700);
+      if(tr.shp === "C") circle(0, 0.02, 0.09, colr); else sq(0, 0.02, 0.17, colr);
+      txt(tr.task === "C" ? "green ←    → blue" : "circle ←    → square", 0, 0.38, 0.032, "#8f98a8");
+    });
+    var a = await ask({ key: function(ev){ var k = arrowKey(ev); return (k === "L" || k === "R") ? k : undefined; }, timeout: 3000 });
+    var ok = !!a && a.v === correct;
+    if(!tr.prac && i > 6) out.push({ sw: tr.sw, ok: ok, rt: a ? a.rt : null });
+    if(!tr.prac && i === 6) out.push({ sw: null, ok: ok, rt: a ? a.rt : null });
+    if(tr.prac){ var m = !a ? "Too slow" : ok ? "Correct" : "Wrong key"; await show(function(){ txt(m, 0, 0.02, 0.05, ok ? "#3ecf8e" : "#e8604c"); }); await wait(700); }
+  }
+  var okAll = out.filter(function(o){ return o.ok; });
+  var rep_ = okAll.filter(function(o){ return o.sw === false && o.rt; }).map(function(o){ return o.rt; }), sw = okAll.filter(function(o){ return o.sw === true && o.rt; }).map(function(o){ return o.rt; });
+  return { acc: pct(okAll.length, out.length), rt: r0(median(okAll.filter(function(o){ return o.rt; }).map(function(o){ return o.rt; }))),
+    rtRepeat: r0(median(rep_)), rtSwitch: r0(median(sw)), cost: (rep_.length >= 3 && sw.length >= 3) ? r0(median(sw) - median(rep_)) : null, n: out.length };
+}
+
+/* ================= TEST 7: SUSTAINED ATTENTION (reaction vigilance) ================= */
+async function tPVT(){
+  var dur = B.mode === "short" ? CFG.PVT_SECONDS_SHORT : CFG.PVT_SECONDS_FULL;
+  await info("Sustained attention: wait and react",
+    "<ul><li>The screen stays empty. Then a <b style='color:#e8604c'>red number</b> starts counting up at an unpredictable moment.</li><li>Press SPACE (or click) the instant you see it. Your time stays on screen for a moment.</li><li>Do not press before it appears. This lasts about " + (dur / 60 === 1 ? "1 minute" : (dur / 60) + " minutes") + ". Keep your eyes on the middle and stay ready the whole time.</li></ul>");
+  var rts = [], early = 0, t0 = performance.now(), idle = function(){ txt("Wait for the red number", 0, 0.44, 0.03, "#5d6574"); };
+  hud("Sustained attention", "Scored", "0:00");
+  var warm = 0;
+  while(warm < 1 || performance.now() - t0 < dur * 1000 * SPD()){
+    var prac = warm < 1;
+    if(prac) hud("Sustained attention", "Practice", "1 try"); else hud("Sustained attention", "Scored", Math.floor((performance.now() - t0) / 1000 / SPD()) + " s");
+    await show(idle);
+    B.truth = null; var fp = prac ? 1500 : 2000 + Math.random() * 5000;
+    var e = await ask({ key: spaceKey, pointer: function(){ return true; }, timeout: fp });
+    if(e){ if(!prac) early++; await show(function(){ txt("Too early. Wait for the number.", 0, 0, 0.045, "#e8604c"); }); await wait(900); continue; }
+    var onset = 0;
+    await show(function(){ if(!onset) onset = performance.now(); txt(String(Math.min(9999, Math.round((performance.now() - onset) / SPD()))), 0, 0, 0.16, "#e8604c", "center", 700); });
+    B.truth = "go";
+    var a = await ask({ key: spaceKey, pointer: function(){ return true; }, timeout: 3000 });
+    var rt = a ? a.rt / SPD() : 3000;
+    if(!prac) rts.push(rt);
+    await show(function(){ txt(Math.round(rt) + " ms", 0, 0, 0.12, "#e9ecf1", "center", 700); }); await wait(700);
+    warm++; if(warm === 1) t0 = performance.now();
+  }
+  return { median: r0(median(rts)), mean: r0(mean(rts)), sd: r0(sd(rts)), lapses: rts.filter(function(x){ return x >= CFG.PVT_LAPSE_MS; }).length, early: early, n: rts.length };
+}
+
+/* ================= RUNNER ================= */
+var TESTS = [
+  { id: "saccade", name: "Saccades (fast eye jumps)", fn: tSaccade },
+  { id: "periph", name: "Peripheral vision", fn: tPeriph },
+  { id: "mot", name: "Multiple object tracking", fn: tMOT },
+  { id: "corsi", name: "Working memory (spatial span)", fn: tCorsi },
+  { id: "gng", name: "Response inhibition (go / no-go)", fn: tGNG },
+  { id: "switch", name: "Cognitive flexibility (rule switching)", fn: tSwitch },
+  { id: "pvt", name: "Sustained attention (reaction vigilance)", fn: tPVT }
+];
+
+function buildMetrics(){
+  var m = [], r = B.res;
+  function add(test, key, label, value, unit, better){ if(value !== null && value !== undefined && !isNaN(value)) m.push({ test: test, key: key, label: label, value: value, unit: unit, better: better }); }
+  if(r.saccade && r.saccade.stair){ var ss = r.saccade.stair;
+    add("Saccades", "saccadeThresholdMs", "Threshold: shortest delay still read about 70% of the time" + (ss.reliable ? "" : " (low confidence: too few turns)"), ss.threshold, "ms", "lower");
+    add("Saccades", "saccadeAccuracy", "Accuracy over all scored jumps", r.saccade.accAll, "%", "higher"); }
+  if(r.saccade){ var s = r.saccade;
+    add("Saccades", "saccadeAccLong", "Accuracy, longer delay (" + CFG.SACCADE_DELAYS[0] + " ms)", s.accLong, "%", "higher");
+    add("Saccades", "saccadeAccShort", "Accuracy, shorter delay (" + CFG.SACCADE_DELAYS[1] + " ms)", s.accShort, "%", "higher");
+    add("Saccades", "saccadeRtMs", "Median response time (correct)", s.rt, "ms", "lower"); }
+  if(r.periph && r.periph.stair){ var ps = r.periph.stair;
+    add("Peripheral vision", "peripheralThresholdMs", "Threshold: shortest flash still located about 70% of the time" + (ps.reliable ? "" : " (low confidence: too few turns)"), ps.threshold, "ms", "lower"); }
+  if(r.periph){ var p = r.periph;
+    add("Peripheral vision", "peripheralAccuracy", p.stair ? "Dot location accuracy (all counted rounds)" : "Dot location accuracy, all distances", p.accAll, "%", "higher");
+    if(!p.stair) p.ecc.forEach(function(e){ add("Peripheral vision", "peripheralAccAt" + Math.round(e * 100), "Dot location accuracy at " + Math.round(e * 100) + "% of max distance", p.by[e], "%", "higher"); });
+    add("Peripheral vision", "peripheralCentreDigitAcc", "Centre number correct (eyes-stayed-put check)", p.digitAcc, "%", "higher"); }
+  if(r.mot && r.mot.stair){ var ms2 = r.mot.stair;
+    add("Object tracking", "motThresholdSpeed", "Threshold: fastest speed at which all " + CFG.MOT_TARGETS + " targets were found about 70% of the time" + (ms2.reliable ? "" : " (low confidence: too few turns)"), ms2.threshold === null ? null : Math.round(ms2.threshold / CFG.MOT_SPEED * 100) / 100, "x the old fixed speed", "higher"); }
+  if(r.mot) add("Object tracking", "motAccuracy", "Balls correctly picked (" + CFG.MOT_TARGETS + " of " + CFG.MOT_BALLS + ", chance about 37.5%)", r.mot.acc, "%", "higher");
+  if(r.corsi){ add("Working memory", "corsiSpan", "Longest sequence repeated", r.corsi.span, "blocks", "higher"); add("Working memory", "corsiCorrect", "Sequences repeated correctly", r.corsi.correct, "", "higher"); }
+  if(r.gng){ var g = r.gng;
+    add("Response inhibition", "gngCommissionPct", "Pressed for the red square (of " + g.nNoGo + ")", g.commission, "%", "lower");
+    add("Response inhibition", "gngOmissionPct", "Missed a green circle (of " + g.nGo + ")", g.omission, "%", "lower");
+    add("Response inhibition", "gngGoRtMs", "Average response time to green", g.rt, "ms", "lower"); }
+  if(r.switch){ var w = r.switch;
+    add("Cognitive flexibility", "switchCostMs", "Switch cost (slower on a changed rule)", w.cost, "ms", "lower");
+    add("Cognitive flexibility", "switchAccuracy", "Accuracy", w.acc, "%", "higher");
+    add("Cognitive flexibility", "switchMedianRtMs", "Median response time", w.rt, "ms", "lower"); }
+  if(r.pvt){ var v = r.pvt;
+    add("Sustained attention", "pvtMedianMs", "Median reaction time", v.median, "ms", "lower");
+    add("Sustained attention", "pvtLapses", "Lapses (" + CFG.PVT_LAPSE_MS + " ms or slower)", v.lapses, "", "lower");
+    add("Sustained attention", "pvtFalseStarts", "False starts", v.early, "", "lower");
+    add("Sustained attention", "pvtSdMs", "Reaction time spread (SD)", v.sd, "ms", "lower"); }
+  return m;
+}
+
+var reported = false;
+function report(complete){
+  if(reported || !B.done.length) return; reported = true;
+  var metrics = buildMetrics(), ex = { mode: B.mode, testsRun: B.done.join(","), complete: complete ? 1 : 0, screen: Math.round(window.screen.width) + "x" + Math.round(window.screen.height), window: Math.round(window.innerWidth) + "x" + Math.round(window.innerHeight) };
+  ex.method = B.method; metrics.forEach(function(x){ ex[x.key] = x.value; });
+  ["saccade", "periph", "mot"].forEach(function(k){ var st = B.res[k] && B.res[k].stair; if(st){ ex[k + "Reversals"] = st.reversals; ex[k + "Trials"] = st.trials; ex[k + "Stop"] = st.stop; ex[k + "Reliable"] = st.reliable ? 1 : 0; } });
+  var pl = { level: B.done.length, levelLabel: "Tests completed", accuracy: null, accuracyLabel: "", extras: ex, metrics: metrics }; if(B.stairRows.length) pl.trials = B.stairRows.slice(0, 300); bpnyReport(pl);
+}
+
+function showResults(complete){
+  hud("Done", "", "");
+  var m = buildMetrics(), html = "<h2>" + (complete ? "Baseline complete" : "Stopped early") + "</h2>";
+  if(!m.length) html += "<p>No test was finished, so there is nothing to show.</p>";
+  else {
+    html += "<p>" + B.done.length + " test" + (B.done.length === 1 ? "" : "s") + " finished (" + (B.mode === "short" ? "short" : "full") + " version, " + (B.method === "stair" ? "staircase" : "fixed difficulty") + "). These numbers are only useful against this athlete's own retest. They are not compared with any norms.</p><table><thead><tr><th>Test</th><th>Measure</th><th style='text-align:right'>Result</th></tr></thead><tbody>";
+    var last = "";
+    m.forEach(function(x){ html += "<tr><td>" + (x.test === last ? "" : x.test) + "</td><td>" + x.label + "</td><td style='text-align:right'>" + x.value + (x.unit && x.unit !== "blocks" ? " " + x.unit : x.unit === "blocks" ? " blocks" : "") + "</td></tr>"; last = x.test; });
+    html += "</tbody></table><p>Retest with the same screen, window size, seating distance and time of day when you can. Different setups change these numbers.</p>";
+  }
+  html += "<div class='row' style='justify-content:flex-start;margin-top:6px'><button class='btn' id='againBtn'>Back to start</button></div>";
+  $("endCard").innerHTML = html; $("endOverlay").hidden = false;
+  $("againBtn").addEventListener("click", function(){ $("endOverlay").hidden = true; $("startOverlay").hidden = false; });
+}
+
+async function runAll(){
+  var sel = $("optTests").value, list = sel === "all" ? TESTS.slice() : TESTS.filter(function(t){ return t.id === sel; });
+  B.mode = $("optLength").value; B.method = $("optMethod").value; B.stairRows = []; B.res = {}; B.done = []; B.list = list; reported = false; B.alive = true;
+  $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+  var complete = false;
+  try{
+    for(var i = 0; i < list.length; i++){
+      hud(list[i].name, "Test " + (i + 1) + " of " + list.length, "");
+      B.res[list[i].id] = await list[i].fn(); B.done.push(list[i].id);
+      if(i < list.length - 1){ await info("Test " + (i + 1) + " of " + list.length + " finished", "<p>Take a few seconds if you need them. Next: <b>" + list[i + 1].name + "</b>.</p>", "Continue"); }
+    }
+    complete = true;
+  }catch(e){ if(e !== ABORT) { console.error(e); } }
+  B.drawFn = null;
+  if(complete){ B.alive = false; report(true); showResults(true); }
+}
+
+function quit(){
+  var wasAlive = B.alive; B.alive = false;
+  if(B.cancel) { try{ B.cancel(); }catch(e){} }
+  $("infoOverlay").hidden = true; B.drawFn = null;
+  if(wasAlive){ report(false); showResults(false); } else { $("endOverlay").hidden = true; $("startOverlay").hidden = false; }
+}
+
+$("startBtn").addEventListener("click", function(){ if(!B.alive) runAll(); });
+$("quitBtn").addEventListener("click", quit);
+$("fsBtn").addEventListener("click", function(){ if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen().catch(function(){}); });
+
+resize(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker + Colour Code</title>
+<style>
+  :root{
+    --bg:#0c0e13; --panel:#141821; --panel2:#1b2029; --line:#262c38;
+    --text:#e9ecf1; --dim:#8f98a8; --faint:#5d6574;
+    --gold:#f3b62d; --good:#3ecf8e; --bad:#e8604c;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap{ max-width:1100px; margin:0 auto; padding:22px 18px 40px; }
+  h1{ font-size:21px; margin:0 0 5px; font-weight:650; }
+  .sub{ color:var(--dim); font-size:14px; margin:0 0 14px; max-width:760px; line-height:1.5; }
+
+  .stage{
+    position:relative; width:min(100%, calc(66vh * 16 / 10)); aspect-ratio:16/10; margin:0 auto;
+    background:#090b0f; border:1px solid var(--line); border-radius:12px; overflow:hidden;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .stage:fullscreen{ width:100vw; height:100vh; aspect-ratio:auto; border:none; border-radius:0; }
+  .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  .hud{ position:absolute; left:0; right:0; top:0; padding:10px 18px; display:flex; justify-content:space-between; gap:10px; pointer-events:none; font-size:12px; color:var(--dim); }
+  .hud .item{ display:flex; flex-direction:column; gap:2px; }
+  .hud .k{ text-transform:uppercase; letter-spacing:.6px; font-size:10.5px; color:var(--faint); }
+  .hud .v{ font-size:15px; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .hud .v small{ color:var(--dim); font-weight:400; font-size:11.5px; }
+
+  .msgbar{ position:absolute; left:0; right:0; bottom:0; padding:12px 18px; min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:14.5px; background:linear-gradient(to top, rgba(9,11,15,.95), rgba(9,11,15,0)); }
+  .msgbar[hidden]{ display:none; }
+  .msgbar .txt{ flex:1; line-height:1.4; white-space:pre-line; }
+  .msgbar .txt.good{ color:var(--good); } .msgbar .txt.bad{ color:var(--bad); }
+
+  .btn{ background:var(--gold); color:#1b1405; border:none; border-radius:8px; padding:10px 20px; font-size:14px; font-weight:650; cursor:pointer; font-family:inherit; white-space:nowrap; }
+  .btn:hover{ filter:brightness(1.08); }
+  .btn:disabled{ opacity:.35; cursor:default; filter:none; }
+  .btn.ghost{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .btn.ghost:hover{ border-color:var(--dim); filter:none; }
+  .btn:focus-visible, select:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .overlay{ position:absolute; inset:0; background:rgba(8,10,14,.9); display:flex; align-items:center; justify-content:center; padding:16px; overflow:auto; }
+  .overlay.top{ align-items:flex-start; }
+  .overlay[hidden]{ display:none; }
+  .card{ width:min(600px,100%); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px 24px; }
+  .card.wide{ width:min(820px,100%); }
+  .card h2{ margin:0 0 10px; font-size:18px; } .card h3{ margin:14px 0 6px; font-size:13.5px; }
+  .card p{ margin:0 0 10px; color:var(--dim); font-size:13.5px; line-height:1.55; }
+  .card ul{ margin:0 0 12px; padding-left:18px; color:var(--dim); font-size:13.5px; line-height:1.55; }
+  .opts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px 14px; margin:12px 0 16px; }
+  .opts label{ font-size:12px; color:var(--dim); display:block; margin-bottom:5px; }
+  .opts select{ width:100%; background:#0e1117; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13.5px; font-family:inherit; }
+  .small{ font-size:12px; color:var(--faint); line-height:1.45; }
+
+  .recall{ position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:min(660px, 96%); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+  .recall[hidden]{ display:none; }
+  .rcPrompt{ font-size:15px; line-height:1.4; margin-bottom:10px; white-space:pre-line; }
+  .slots{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; min-height:40px; }
+  .slot{ width:40px; height:40px; border-radius:8px; border:2px dashed var(--line); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--faint); }
+  .slot.filled{ border-style:solid; border-color:rgba(255,255,255,.55); }
+  .slot.ok{ border:3px solid var(--good); } .slot.no{ border:3px solid var(--bad); }
+  .swatches{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .swbtn{ display:flex; align-items:center; gap:7px; background:#10141b; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:6px 11px 6px 7px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .swbtn:hover:not(:disabled){ border-color:var(--dim); }
+  .swbtn:disabled{ opacity:.3; cursor:default; }
+  .swbtn .dot{ width:24px; height:24px; border-radius:6px; display:inline-block; }
+  .swbtn kbd{ font-size:11px; color:var(--faint); }
+  .rcActions{ display:flex; gap:10px; justify-content:flex-end; align-items:center; flex-wrap:wrap; }
+  .rowlabel{ font-size:12px; color:var(--dim); margin:6px 0 4px; }
+  .chip{ display:inline-flex; align-items:center; gap:5px; margin-right:6px; font-size:12px; color:var(--dim); }
+  .chip i{ width:18px; height:18px; border-radius:5px; display:inline-block; border:2px solid transparent; }
+  .chip.cok i{ border-color:var(--good); } .chip.cno i{ border-color:var(--bad); }
+  .lines{ font-size:13.5px; line-height:1.5; white-space:pre-line; margin:8px 0 10px; }
+  .lines .good{ color:var(--good); } .lines .bad{ color:var(--bad); }
+
+  .codecard{ display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 8px; }
+  .cc{ display:flex; align-items:center; gap:7px; background:#0e1117; border:1px solid var(--line); border-radius:8px; padding:6px 11px; font-size:13px; }
+  .cc i{ width:16px; height:16px; border-radius:4px; display:inline-block; }
+  .bigsym{ font-size:64px; font-weight:800; text-align:center; margin:6px 0 12px; }
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:10px 0; }
+  .box{ background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:10px 14px; margin-bottom:10px; }
+  .kv{ display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:3px 0; border-bottom:1px dashed #232b38; }
+  .kv:last-child{ border-bottom:0; }
+  .twocol{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0 12px; }
+  th{ text-align:left; color:var(--faint); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:5px 7px; border-bottom:1px solid var(--line); }
+  td{ padding:6px 7px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .ok{ color:var(--good); font-weight:600; } .no{ color:var(--bad); font-weight:600; } .na{ color:var(--faint); }
+  .delta{ font-weight:600; } .delta.good{ color:var(--good); } .delta.bad{ color:var(--bad); }
+  .caveat{ font-size:12px; color:var(--faint); line-height:1.5; margin:8px 0 0; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; justify-content:center; }
+  .foot{ text-align:center; color:var(--faint); font-size:12.5px; margin-top:12px; max-width:820px; margin-left:auto; margin-right:auto; }
+  @media (max-width:640px){ .twocol{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tracker + Colour Code</h1>
+  <p class="sub">Track the target ball while the other balls flash numbers, letters or colours. Each flash stands for a colour: work out which, remember the colours, then recall them.</p>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+
+    <div class="hud">
+      <div class="item"><span class="k">Round</span><span class="v" id="hRound">–</span></div>
+      <div class="item"><span class="k">Tracking</span><span class="v" id="hTrack">–</span></div>
+      <div class="item"><span class="k">Colour memory</span><span class="v" id="hMem">–</span></div>
+      <div class="item"><span class="k">Time</span><span class="v" id="hTime">–</span></div>
+    </div>
+
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+
+    <div class="recall" id="recall" hidden>
+      <div class="rcPrompt" id="rcPrompt"></div>
+      <div class="slots" id="rcSlots"></div>
+      <div id="rcBody"></div>
+      <div class="swatches" id="rcSwatches"></div>
+      <div class="rcActions" id="rcActions">
+        <button class="btn ghost" id="rcUndo">Undo</button>
+        <button class="btn" id="rcDone" disabled>Lock in</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Tracker + Colour Code: protocol</h2>
+        <ul>
+          <li><b>Phase 1, tracking alone.</b> One ball is highlighted gold for 3 s, then all six look the same and move for 30 s. Pick the one you followed.</li>
+          <li><b>Phase 2, code memory alone.</b> The balls stay still. Other balls flash a number, a letter or a colour. Each one stands for a colour: work out which, remember them, then recall the COLOURS.</li>
+          <li><b>Phase 3, both together (6 rounds).</b> Track the target while the <i>other</i> five balls flash. At the end, pick the target, then recall the colours.</li>
+          <li><b>The code:</b> every colour has a number (1-4) and a letter (A-D). A flash of "2" or "B" means the colour linked to it, so you translate before you remember. Early levels flash numbers only; later levels mix numbers, letters and colours, so you switch between codes from flash to flash. Later levels also need the flashes in order, and then only the <i>latest</i> ones count.</li>
+          <li>Tracking and colour memory each have their own level. Pass: up one level. One miss: same. Two misses in a row: down one level.</li>
+        </ul>
+        <div class="opts">
+          <div><label for="optTrackLevel">Starting tracking level</label><select id="optTrackLevel"></select></div>
+          <div><label for="optMemLevel">Starting colour level</label><select id="optMemLevel"></select></div>
+          <div><label for="optBase">Baseline rounds per skill</label>
+            <select id="optBase"><option value="1" selected>1 each</option><option value="2">2 each (steadier comparison)</option></select></div>
+          <div><label for="optSeconds">Round length (testing option)</label>
+            <select id="optSeconds"><option value="10">10 seconds</option><option value="20">20 seconds</option><option value="30" selected>30 seconds</option></select></div>
+        </div>
+        <div class="opts">
+          <div><label for="optCode">Code</label><select id="optCode"><option value="fixed" selected>Fixed (same every round)</option><option value="session">New random code each session</option><option value="round">New random code every round (rule change)</option></select></div>
+          <div><label for="optAnswer">Answer in</label><select id="optAnswer"><option value="colour" selected>Colours</option><option value="number">Numbers (1 to 4)</option><option value="letter">Letters (A to D)</option><option value="mixed">Mixed: a different type for each answer</option></select>
+            <div class="small">You translate what flashed through the code into this. The answer type is never the same as what flashed, and the answer buttons are shuffled each round so their position gives nothing away.</div></div>
+          <div><label for="optShow">Code strip during rounds</label><select id="optShow"><option value="show" selected>Show</option><option value="hide">Hide (shown only while getting ready)</option></select></div>
+          <div><label for="optForms">Flash type</label><select id="optForms"><option value="follow" selected>Follow the level</option><option value="num">Numbers only</option><option value="let">Letters only</option><option value="col">Colours only</option><option value="mix">Numbers + letters + colours mixed</option></select></div>
+        </div>
+        <div class="small">Current code (colour = number = letter):</div>
+        <div class="codecard" id="codeCard"></div>
+        <div style="margin:4px 0 12px"><button class="btn ghost" id="practiceBtn">Practise the code</button></div>
+        <p class="small" id="planText"></p>
+        <p class="small">Prototype notes: level settings are my first guesses. The flash colours include red, so this will look different through red/blue 3D glasses; use it without them. Colour names are shown on the answer buttons for anyone who finds colours hard to tell apart. Timing runs at about 16 ms steps, so flash lengths are approximate. Not a medical or diagnostic test.</p>
+        <button class="btn" id="startBtn">Start drill</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="practiceOverlay" hidden><div class="card" id="practiceCard"></div></div>
+
+    <div class="overlay top" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Browser timing is good enough for training but not lab-grade. Treat results as a trend for the same person, not a precise measurement.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: "tracker-colour-code", payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  function bpnyHook(){
+    try{
+      var r = G.results, d = r.filter(function(x){ return x.type === "dual"; });
+      var bt = r.filter(function(x){ return x.type === "track"; }), bm = r.filter(function(x){ return x.type === "memory" && x.mem; });
+      function ms(x){ return x.mem.bal !== undefined ? x.mem.bal : x.mem.frac; }
+      var ta = _bpAvg(d.map(function(x){ return x.trackCorrect ? 1 : 0; })), msc = _bpAvg(d.filter(function(x){ return x.mem; }).map(ms));
+      bpnyReport(_bpAddTime({ level: _bpMax(d.filter(function(x){ return x.trackCorrect; }).map(function(x){ return x.trackLevel; })), levelLabel: "Top tracking level passed (together)",
+        level2: _bpMax(d.filter(function(x){ return x.mem && x.mem.passed; }).map(function(x){ return x.memLevel; })), level2Label: "Top memory level passed (together)",
+        accuracy: _bpPct(ta), accuracyLabel: "Tracking correct % (together)", accuracy2: _bpPct(msc), accuracy2Label: "Memory score % (together)",
+        extras: { dualRounds: d.length, baselineTrackingPct: _bpPct(_bpAvg(bt.map(function(x){ return x.trackCorrect ? 1 : 0; }))), baselineMemoryPct: _bpPct(_bpAvg(bm.map(ms))), finalTrackLevel: G.track.level, finalMemoryLevel: G.mem.level, answerIn: ($("optAnswer") ? $("optAnswer").value : "colour") } }, d.filter(function(x){ return x.trackCorrect && x.answerRt !== null && x.answerRt !== undefined; }).map(function(x){ return x.answerRt; }), "answer", 1000));
+    }catch(e){}
+  }
+
+  /* ================= SETTINGS (edit these while refining the drill) ================= */
+  var CFG = {
+    TARGETS: 1,                           // how many balls are highlighted and must be found
+    ROUND_SECONDS: 30, HIGHLIGHT_SECONDS: 3, BALLS: 6,
+    ROUNDS_DUAL: 6, BASELINE_EACH: 1,
+    SLOW_AFTER_MISSES: 2,                 // applies to BOTH ladders
+    TRACK: { START_LEVEL: 1, MIN: 1, MAX: 15, BASE_SPEED: 0.26, GROWTH: 1.25, TURN_MIN: 1.5, TURN_MAX: 4 },
+    CODE: { PREVIEW_EXTRA: 4 },           // extra seconds to study a freshly changed code before a round
+    MEM: {
+      START_LEVEL: 1, MIN: 1, MAX: 8,
+      PASS_FRACTION: 0.75,                // share of the asked colours that must be right to pass
+      EDGE_PAD: 1.5,                      // no flashes in the first/last seconds of a round
+      LEVELS: [   // flashes = how many flash during the round; ask = how many (the latest ones) you must recall; ordered = order matters;
+                  // forms = what a flash looks like: num (number), let (letter), col (the colour itself); dur = seconds each flash lasts
+        { flashes: 1, ask: 1, ordered: false, dur: 1.0, forms: ["num"] },
+        { flashes: 2, ask: 2, ordered: false, dur: 0.9, forms: ["num"] },
+        { flashes: 2, ask: 2, ordered: true,  dur: 0.9, forms: ["num", "let"] },
+        { flashes: 3, ask: 3, ordered: true,  dur: 0.8, forms: ["num", "let"] },
+        { flashes: 3, ask: 3, ordered: true,  dur: 0.7, forms: ["num", "let", "col"] },
+        { flashes: 4, ask: 4, ordered: true,  dur: 0.6, forms: ["num", "let", "col"] },
+        { flashes: 5, ask: 3, ordered: true,  dur: 0.6, forms: ["num", "let", "col"] },   // updating: only the last 3 of 5 count
+        { flashes: 6, ask: 4, ordered: true,  dur: 0.5, forms: ["num", "let", "col"] }    // updating: only the last 4 of 6 count
+      ],
+      COLORS: [   // the four colours of the code; no yellow or orange so flashes never look like the gold target highlight
+        { name: "Green",  hex: "#3ddc84" }, { name: "Pink",   hex: "#ff6fb5" }, { name: "Blue",   hex: "#4a7dff" }, { name: "Red",    hex: "#ff4d4d" }
+      ]
+    }
+  };
+  /* ================================================================================== */
+
+  var D = 0.70711;
+  var DIRS = [[0,-1],[0,1],[-1,0],[1,0],[D,-D],[D,D],[-D,-D],[-D,D]];
+  var TYPE_LABEL = { track: "Tracking only", memory: "Colour memory only", dual: "Both together" };
+
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1, PAD_X = 16, PAD_TOP = 90, PAD_BOTTOM = 76, pf = { x:0, y:0, w:0, h:0 }, R = 20;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function pct(x){ return x === null ? "–" : Math.round(x * 100) + "%"; }
+
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    pf.x = PAD_X; pf.y = PAD_TOP; pf.w = Math.max(50, W - PAD_X * 2); pf.h = Math.max(50, H - PAD_TOP - PAD_BOTTOM);
+    R = Math.max(13, Math.min(30, Math.min(pf.w, pf.h) * 0.062));
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+
+  var G = {
+    phase: "idle", plan: [], roundIdx: -1, type: null,
+    balls: [], targets: [], picks: [], hits: 0, trackCorrect: null,
+    phaseTime: 0, runTime: 0, answerStart: 0,
+    track: { level: 1, consec: 0 }, mem: { level: 2, consec: 0 },
+    run: null, rc: null, results: [], roundSeconds: 30, formsOverride: null, showCode: true, readyDur: 3
+  };
+  function speedMult(level){ return Math.pow(CFG.TRACK.GROWTH, level - 1); }
+  function memCfg(level){ return CFG.MEM.LEVELS[level - 1]; }
+  function palette(level){ return CFG.MEM.COLORS; }
+  var FORM_NAME = { num: "numbers", let: "letters", col: "colours" };
+  function formsFor(m){ return G.formsOverride || m.forms; }
+  function formsLabel(m){ return formsFor(m).map(function(f){ return FORM_NAME[f]; }).join(" + "); }
+  function memLabel(level){
+    var m = memCfg(level), s = m.flashes + " flash" + (m.flashes === 1 ? "" : "es");
+    if(m.ask < m.flashes) s += ", last " + m.ask;
+    s += m.ask === 1 ? "" : (m.ordered ? ", in order" : ", any order");
+    return s + ", " + formsLabel(m);
+  }
+  function pos(b){ return { x: pf.x + R + b.u * (pf.w - 2 * R), y: pf.y + R + b.v * (pf.h - 2 * R) }; }
+
+  function isTarget(i){ return G.targets.indexOf(i) >= 0; }
+  function answerPrompt(){
+    var left = CFG.TARGETS - G.picks.length;
+    setMsg("Which ball was the target? Click it.", "", null);
+  }
+  function drawAnswerRings(){
+    if(G.phase !== "answer") return;
+    G.picks.forEach(function(i){ var p = pos(G.balls[i]); ring(p.x, p.y, R + 7, "#4a90ff", 3); tag(p.x, p.y - R - 14, "CHOSEN", "#4a90ff"); });
+  }
+  function drawTargetRings(now){
+    var pulse = 0.5 + 0.5 * Math.sin(now / 180);
+    G.targets.forEach(function(i){ var tp = pos(G.balls[i]); ring(tp.x, tp.y, R + 7 + 3 * pulse, "rgba(243,182,45," + (0.55 + 0.4 * pulse).toFixed(2) + ")", 3); });
+  }
+  function drawFeedbackRings(){
+    G.targets.forEach(function(i){
+      var t = pos(G.balls[i]), got = G.picks.indexOf(i) >= 0;
+      ring(t.x, t.y, R + 7, got ? "#3ddc84" : "#f3b62d", 3);
+      tag(t.x, t.y - R - 14, got ? "FOUND" : "TARGET (missed)", got ? "#3ddc84" : "#f3b62d");
+    });
+    G.picks.forEach(function(i){
+      if(isTarget(i)) return;
+      var w = pos(G.balls[i]); ring(w.x, w.y, R + 7, "#e8604c", 3); tag(w.x, w.y - R - 14, "YOUR PICK", "#e8604c");
+    });
+  }
+
+  /* ================= the code: colour <-> number <-> letter ================= */
+  var CODE = { num: [1, 2, 3, 4], let: ["A", "B", "C", "D"], mode: "fixed" };
+  function newCode(random){
+    var a = [0, 1, 2, 3], b = [0, 1, 2, 3];
+    if(random){ shuffle(a); shuffle(b); }
+    CODE.num = a.map(function(x){ return x + 1; }); CODE.let = b.map(function(x){ return "ABCD".charAt(x); });
+  }
+  function codeKey(){ return CODE.num.join("") + CODE.let.join(""); }
+  function symOf(ci, form){ return form === "num" ? String(CODE.num[ci]) : (form === "let" ? CODE.let[ci] : null); }
+  function renderCodeCard(){
+    $("codeCard").innerHTML = CFG.MEM.COLORS.map(function(c, i){
+      return "<div class='cc'><i style='background:" + c.hex + "'></i><b>" + c.name + "</b> = " + CODE.num[i] + " = " + CODE.let[i] + "</div>";
+    }).join("");
+  }
+  function drawLegend(){
+    var n = CFG.MEM.COLORS.length, cw = 118, gap = 10, total = n * cw + (n - 1) * gap, x0 = (W - total) / 2, y = 54, h = 28;
+    CFG.MEM.COLORS.forEach(function(c, i){
+      var x = x0 + i * (cw + gap);
+      ctx.fillStyle = "#141821"; ctx.strokeStyle = "#262c38"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, cw, h, 7) : ctx.rect(x, y, cw, h); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.hex; ctx.fillRect(x + 7, y + 7, 14, 14);
+      ctx.fillStyle = "#e9ecf1"; ctx.font = "600 14px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(CODE.num[i] + "  ·  " + CODE.let[i], x + 30, y + h / 2 + 1);
+    });
+  }
+
+  function setupBalls(){
+    var balls = [], tries = 0;
+    while(balls.length < CFG.BALLS && tries < 600){
+      tries++;
+      var b = { u: Math.random(), v: Math.random(), d: DIRS[Math.floor(Math.random() * DIRS.length)], next: 0, num: 0 };
+      var p = pos(b), ok = true;
+      for(var i = 0; i < balls.length; i++){ var q = pos(balls[i]); if(Math.hypot(p.x - q.x, p.y - q.y) < R * 3.2){ ok = false; break; } }
+      if(ok) balls.push(b);
+    }
+    while(balls.length < CFG.BALLS) balls.push({ u: Math.random(), v: Math.random(), d: DIRS[0], next: 0, num: 0 });
+    G.balls = balls;
+    var idx = []; for(var k = 0; k < CFG.BALLS; k++) idx.push(k);
+    G.targets = shuffle(idx).slice(0, CFG.TARGETS); G.picks = []; G.hits = 0;
+  }
+
+  /* ================= HUD / messages ================= */
+  function setHud(){
+    var type = G.type, idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = (G.roundIdx >= 0 && !idle) ? (G.roundIdx + 1) + " <small>/ " + G.plan.length + " · " + TYPE_LABEL[type] + "</small>" : "–";
+    $("hTrack").innerHTML = idle ? "–" : "Lv " + G.track.level + " <small>(×" + speedMult(G.track.level).toFixed(2) + ") · " + G.track.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hMem").innerHTML = idle ? "–" : "Lv " + G.mem.level + " <small>" + memLabel(G.mem.level) + " · " + G.mem.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    var time = "–";
+    if(G.phase === "ready") time = "get ready";
+    else if(G.phase === "run") time = Math.max(0, G.roundSeconds - G.runTime).toFixed(1) + "s";
+    else if(G.phase !== "idle" && G.phase !== "summary" && G.phase !== "intro") time = "stopped";
+    $("hTime").textContent = time;
+  }
+  var msgAction = null, msgShownAt = 0;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; msgAction = null; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var btn = $("msgBtn"); msgShownAt = performance.now();
+    if(btnText){ btn.hidden = false; btn.textContent = btnText; msgAction = action; } else { btn.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(msgAction && performance.now() - msgShownAt > 500) msgAction(); });
+
+  /* ================= flow ================= */
+  function buildPlan(base){
+    var p = [], i;
+    for(i = 0; i < base; i++) p.push("track");
+    for(i = 0; i < base; i++) p.push("memory");
+    for(i = 0; i < CFG.ROUNDS_DUAL; i++) p.push("dual");
+    return p;
+  }
+  function startGame(){
+    G.roundSeconds = parseInt($("optSeconds").value, 10) || CFG.ROUND_SECONDS;
+    G.track = { level: parseInt($("optTrackLevel").value, 10), consec: 0 };
+    G.mem = { level: parseInt($("optMemLevel").value, 10), consec: 0 };
+    G.plan = buildPlan(parseInt($("optBase").value, 10) || 1);
+    G.roundIdx = -1; G.results = [];
+    CODE.mode = $("optCode").value; G.showCode = ($("optShow").value === "show");
+    G.formsOverride = ({ follow: null, num: ["num"], let: ["let"], col: ["col"], mix: ["num", "let", "col"] })[$("optForms").value] || null;
+    $("startOverlay").hidden = true; $("endOverlay").hidden = true; $("recall").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    $("recall").hidden = true;
+    G.roundIdx++;
+    if(G.roundIdx >= G.plan.length){ showSummary(); return; }
+    beginRound();
+  }
+  function beginRound(){
+    G.type = G.plan[G.roundIdx];
+    setupBalls();
+    var recoded = false;
+    if(CODE.mode === "round" && G.roundIdx > 0 && G.type !== "track"){
+      var before = codeKey(); do{ newCode(true); } while(codeKey() === before);
+      recoded = true;
+    }
+    G.readyDur = CFG.HIGHLIGHT_SECONDS + (recoded ? CFG.CODE.PREVIEW_EXTRA : 0);
+    G.phase = "ready"; G.phaseTime = 0; G.runTime = 0; G.run = null; G.rc = null; G.trackCorrect = null; G.answerRt = null; G.hits = 0;
+    var m = memCfg(G.mem.level), msg;
+    var rule = m.flashes + " flash" + (m.flashes === 1 ? "" : "es") + " will show as " + formsLabel(m) + " (each stands for a colour)" + (m.ask < m.flashes ? "; you will need only the colours of the LAST " + m.ask : "") + (m.ask > 1 ? (m.ordered ? ", in order" : ", in any order") : "") + ". You will report COLOURS.";
+    if(G.type === "track") msg = "Tracking only. Watch the gold ball. It will look like the others once they start moving.";
+    else if(G.type === "memory") msg = "Colour memory only. The balls stay still. Balls will flash. " + rule;
+    else msg = "Both together. Watch the gold ball and track it. While you track, the OTHER balls flash. " + rule;
+    if(recoded) msg = "NEW CODE this round (see the strip above). " + msg;
+    setMsg(msg, "", null); setHud();
+  }
+
+  function buildFlashes(){
+    var m = memCfg(G.mem.level), pal = palette(G.mem.level), n = m.flashes, i, cols = [], fs = formsFor(m);
+    if(!m.ordered){ cols = shuffle([0, 1, 2, 3]).slice(0, n); }
+    else { for(i = 0; i < n; i++){ var c; do{ c = Math.floor(Math.random() * 4); } while(i > 0 && c === cols[i - 1]); cols.push(c); } }
+    var forms = []; for(i = 0; i < n; i++) forms.push(fs[Math.floor(Math.random() * fs.length)]);
+    if(fs.length > 1 && n > 1 && forms.every(function(f){ return f === forms[0]; })){          // make sure a mixed round really mixes
+      var others = fs.filter(function(f){ return f !== forms[0]; }); forms[n - 1] = others[Math.floor(Math.random() * others.length)];
+    }
+    var t0 = CFG.MEM.EDGE_PAD, t1 = G.roundSeconds - CFG.MEM.EDGE_PAD, slot = (t1 - t0) / n, out = [];
+    var cands = []; for(i = 0; i < CFG.BALLS; i++){ if(G.type !== "dual" || !isTarget(i)) cands.push(i); }
+    for(i = 0; i < n; i++){
+      var room = Math.max(0, slot - m.dur - 0.4);
+      out.push({ t: t0 + slot * i + rand(0, room), ball: cands[Math.floor(Math.random() * cands.length)], ci: cols[i], form: forms[i], sym: symOf(cols[i], forms[i]), color: pal[cols[i]], dur: m.dur });
+    }
+    return { level: G.mem.level, flashes: out, next: 0, active: null };
+  }
+
+  function beginRun(){
+    G.phase = "run"; G.runTime = 0;
+    G.balls.forEach(function(b){ b.next = rand(CFG.TRACK.TURN_MIN, CFG.TRACK.TURN_MAX); });
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if(G.type !== "track") G.run = buildFlashes(); else G.run = null;
+    var m = memCfg(G.mem.level), msg;
+    if(G.type === "track") msg = "Keep tracking the ball you saw highlighted.";
+    else if(G.type === "memory") msg = "Watch the balls. Work out the colour each flash stands for and remember them.";
+    else msg = "Keep tracking the gold ball. Remember the colour each flash stands for.";
+    setMsg(msg, "", null); setHud();
+  }
+
+  /* ================= answer: ball pick ================= */
+  function endRun(){
+    G.run && (G.run.active = null);
+    if(G.type === "memory"){ startRecall(); return; }
+    G.phase = "answer";
+    var nums = shuffle([1,2,3,4,5,6].slice(0, CFG.BALLS));
+    G.balls.forEach(function(b, i){ b.num = nums[i]; });
+    G.answerStart = performance.now();
+    G.picks = []; answerPrompt(); setHud();
+  }
+  function pick(i){
+    if(G.phase !== "answer") return;
+    var at = G.picks.indexOf(i);
+    if(at >= 0){ G.picks.splice(at, 1); answerPrompt(); return; }
+    if(G.picks.length >= CFG.TARGETS) return;
+    G.picks.push(i);
+    if(G.picks.length < CFG.TARGETS){ answerPrompt(); return; }
+    G.hits = G.picks.filter(isTarget).length; G.trackCorrect = (G.hits === CFG.TARGETS); G.answerRt = (performance.now() - G.answerStart) / 1000;
+    if(G.type === "track"){ finalizeRound(); return; }
+    G.phase = "tfb";
+    setMsg(G.trackCorrect ? "Correct, that was the target." : "Not that one. The target is circled.", G.trackCorrect ? "good" : "bad", "Now the colours", startRecall);
+    setHud();
+  }
+
+  /* ================= answer: recall (answer set can be colours, numbers, letters or mixed) ================= */
+  var ATYPE_OF_FORM = { num: "number", let: "letter", col: "colour" }, ATYPE_NAME = { colour: "colour", number: "number", letter: "letter" };
+  function answerSym(c, t){ var ci = CFG.MEM.COLORS.indexOf(c); return t === "number" ? String(CODE.num[ci]) : (t === "letter" ? CODE.let[ci] : c.name); }
+  function pickAnswerTypes(m, fl){
+    var mode = $("optAnswer") ? $("optAnswer").value : "colour", ask = m.ask, out = [], i, pool = ["colour", "number", "letter"];
+    var asked = fl.slice(fl.length - ask);
+    function allowedFor(forms){ var bad = forms.map(function(f){ return ATYPE_OF_FORM[f]; }); var a = pool.filter(function(t){ return bad.indexOf(t) < 0; }); return a.length ? a : pool; }
+    if(!m.ordered){ var al = allowedFor(asked.map(function(f){ return f.form; })), t0 = (mode !== "mixed" && al.indexOf(mode) >= 0) ? mode : al[Math.floor(Math.random() * al.length)]; for(i = 0; i < ask; i++) out.push(t0); return out; }
+    for(i = 0; i < ask; i++){ var a2 = allowedFor([asked[i].form]); out.push((mode !== "mixed" && a2.indexOf(mode) >= 0) ? mode : a2[Math.floor(Math.random() * a2.length)]); }
+    return out;
+  }
+  function chipSym(c, t){ return t === "colour" ? "<span class='chip'><i style='background:" + c.hex + "'></i>" + c.name + "</span>" : "<span class='chip'><b style='font-size:15px;color:var(--text)'>" + answerSym(c, t) + "</b></span>"; }
+
+  function startRecall(){
+    var m = memCfg(G.mem.level), pal = palette(G.mem.level);
+    G.phase = "recall"; setMsg(null);
+    G.rc = { slots: [], ask: m.ask, ordered: m.ordered, pal: pal, started: performance.now(), types: pickAnswerTypes(m, G.run.flashes), orders: {} };
+    var prompt;
+    if(m.ask === 1) prompt = "Which colour flashed" + (m.flashes > 1 ? " last" : "") + "?";
+    else if(m.ask < m.flashes) prompt = m.flashes + " colours flashed. Tap the LAST " + m.ask + " colours, in the order they flashed.";
+    else if(m.ordered) prompt = "Tap the " + m.ask + " colours in the order they flashed.";
+    else prompt = "Tap the " + m.ask + " colours that flashed, in any order.";
+    var tset = G.rc.types.filter(function(t, k, a){ return a.indexOf(t) === k; });
+    $("rcPrompt").textContent = "Report each flash as a " + (tset.length === 1 ? ATYPE_NAME[tset[0]].toUpperCase() : "different type for each answer (the box tells you which)") + ". " + prompt.replace(/colours/g, "answers").replace(/Which colour/, "Which one"); $("rcBody").innerHTML = "";
+    $("rcSwatches").style.display = ""; $("rcActions").style.display = "";
+    renderRecall(); $("recall").hidden = false; setHud();
+  }
+  function renderRecall(){
+    var rc = G.rc, slots = $("rcSlots"); slots.innerHTML = "";
+    for(var i = 0; i < rc.ask; i++){
+      var d = document.createElement("div"), c = rc.slots[i], t = rc.types[i];
+      d.className = "slot" + (c ? " filled" : ""); d.style.flexDirection = "column"; d.style.width = "auto"; d.style.minWidth = "46px"; d.style.padding = "0 6px";
+      if(c){ if(t === "colour") d.style.background = c.hex; else { d.style.background = "#10141b"; d.style.color = "var(--text)"; d.style.fontSize = "18px"; d.style.fontWeight = "700"; } d.textContent = t === "colour" ? "" : answerSym(c, t); }
+      else d.textContent = rc.ordered && rc.ask > 1 ? (i + 1) : "";
+      var lab = document.createElement("div"); lab.style.cssText = "font-size:9px;opacity:.85;line-height:1"; lab.textContent = ATYPE_NAME[t]; if(c && t === "colour") lab.style.color = "#000"; d.appendChild(lab);
+      slots.appendChild(d);
+    }
+    var cur = Math.min(rc.slots.length, rc.ask - 1), ct = rc.types[cur], sw = $("rcSwatches");
+    if(!rc.orders[ct]) rc.orders[ct] = shuffle(rc.pal.map(function(_, k){ return k; }));
+    sw.innerHTML = "";
+    rc.orders[ct].forEach(function(k){
+      var cc = rc.pal[k], b = document.createElement("button"); b.className = "swbtn"; b.type = "button"; b.dataset.i = k; b.dataset.t = ct;
+      b.innerHTML = ct === "colour" ? "<span class='dot' style='background:" + cc.hex + "'></span>" + cc.name : "<span class='dot' style='background:#1b2029;color:#e9ecf1;text-align:center;line-height:24px;font-weight:700'>" + answerSym(cc, ct) + "</span>" + answerSym(cc, ct);
+      var used = !rc.ordered && rc.slots.indexOf(cc) >= 0;
+      b.disabled = used || rc.slots.length >= rc.ask;
+      b.addEventListener("click", function(){ chooseColour(k); });
+      sw.appendChild(b);
+    });
+    $("rcUndo").disabled = rc.slots.length === 0;
+    $("rcDone").disabled = rc.slots.length < rc.ask;
+  }
+  function chooseColour(i){
+    var rc = G.rc; if(G.phase !== "recall" || !rc) return;
+    if(rc.slots.length >= rc.ask) return;
+    var c = rc.pal[i]; if(!c) return;
+    if(!rc.ordered && rc.slots.indexOf(c) >= 0) return;
+    rc.slots.push(c); renderRecall();
+  }
+  $("rcUndo").addEventListener("click", function(){ if(G.phase === "recall" && G.rc){ G.rc.slots.pop(); renderRecall(); } });
+  $("rcDone").addEventListener("click", function(){ if(G.phase === "recall" && G.rc && G.rc.slots.length >= G.rc.ask) lockIn(); });
+
+  function scoreRecall(){
+    var m = memCfg(G.run.level), fl = G.run.flashes, ask = m.ask, i;
+    var target = fl.slice(fl.length - ask).map(function(f){ return f.color; });
+    var ans = G.rc.slots.slice(), correctPos = [], right = 0;
+    if(m.ordered){ for(i = 0; i < ask; i++){ var ok = ans[i] === target[i]; correctPos.push(ok); if(ok) right++; } }
+    else { for(i = 0; i < ask; i++){ var ok2 = target.indexOf(ans[i]) >= 0; correctPos.push(ok2); if(ok2) right++; } }
+    var earlier = fl.slice(0, fl.length - ask).map(function(f){ return f.color; }), intrusions = 0;
+    ans.forEach(function(c, k){ if(!correctPos[k] && target.indexOf(c) < 0 && earlier.indexOf(c) >= 0) intrusions++; });
+    var items = [];
+    for(i = 0; i < ask; i++){
+      var fi = fl.length - ask + i, f0 = fl[fi], pv = fi > 0 ? fl[fi - 1].form : null;
+      items.push({ form: f0.form, kind: pv === null ? "first" : (pv !== f0.form ? "switch" : "repeat"),
+                   ok: m.ordered ? !!correctPos[i] : ans.indexOf(f0.color) >= 0 });
+    }
+    var frac = ask ? right / ask : 0;
+    return { level: G.run.level, flashes: fl.length, ask: ask, ordered: m.ordered, palette: m.palette, right: right, frac: frac,
+             full: right === ask, intrusions: intrusions, passed: frac >= CFG.MEM.PASS_FRACTION, items: items,
+             target: target, answer: ans, correctPos: correctPos, answerTypes: G.rc.types.slice(), answerSet: (G.rc.types.every(function(t){ return t === G.rc.types[0]; }) ? G.rc.types[0] : "mixed"), answerSyms: ans.map(function(c, k){ return answerSym(c, G.rc.types[k]); }).join(" "), targetSyms: target.map(function(c, k){ return answerSym(c, G.rc.types[k]); }).join(" "), all: fl.map(function(f){ return f.color; }), time: (performance.now() - G.rc.started) / 1000 };
+  }
+  function lockIn(){ G.lastMem = scoreRecall(); finalizeRound(); }
+
+  function ladderStep(L, ok, min, max){
+    var before = L.level;
+    if(ok){ L.consec = 0; L.level = Math.min(max, L.level + 1); return { dir: L.level > before ? "up" : "top", after: L.level }; }
+    L.consec++;
+    if(L.consec >= CFG.SLOW_AFTER_MISSES){ L.level = Math.max(min, L.level - 1); L.consec = 0; return { dir: L.level < before ? "down" : "floor", after: L.level }; }
+    return { dir: "same", after: L.level };
+  }
+  function chips(colors, marks, types){
+    return colors.map(function(c, i){ var t = types ? types[i] : "colour"; return chipSym(c, t).replace("class='chip'", "class='chip" + (marks ? (marks[i] ? " cok" : " cno") : "") + "'"); }).join("");
+  }
+
+  function finalizeRound(){
+    var rec = { idx: G.roundIdx + 1, type: G.type, trackLevel: G.track.level, trackCorrect: (G.type === "memory") ? null : G.trackCorrect, answerRt: (G.type === "memory") ? null : G.answerRt, trackHits: (G.type === "memory") ? null : G.hits,
+                memLevel: G.mem.level, mem: (G.type === "track") ? null : G.lastMem };
+    var lines = [];
+    if(rec.trackCorrect !== null){
+      var s = ladderStep(G.track, rec.trackCorrect, CFG.TRACK.MIN, CFG.TRACK.MAX);
+      if(rec.trackCorrect) lines.push("<span class='good'>Tracking: correct. " + (s.dir === "up" ? "Speed goes up to level " + s.after + "." : "Already at the top speed level.") + "</span>");
+      else if(s.dir === "same") lines.push("<span class='bad'>Tracking: wrong. Speed stays at level " + s.after + ". One more miss in a row slows it.</span>");
+      else if(s.dir === "down") lines.push("<span class='bad'>Tracking: wrong twice in a row. Speed drops to level " + s.after + ".</span>");
+      else lines.push("<span class='bad'>Tracking: wrong twice in a row, but already at the slowest level.</span>");
+    }
+    if(rec.mem){
+      var m = rec.mem, ms = ladderStep(G.mem, m.passed, CFG.MEM.MIN, CFG.MEM.MAX);
+      var detail = m.right + " of " + m.ask + " colours right (needs " + Math.ceil(CFG.MEM.PASS_FRACTION * m.ask) + ")";
+      if(m.passed) lines.push("<span class='good'>Colour memory: " + detail + ". " + (ms.dir === "up" ? "Passed. Goes up to level " + ms.after + " (" + memLabel(ms.after) + ")." : "Passed. Already at the top colour level.") + "</span>");
+      else if(ms.dir === "same") lines.push("<span class='bad'>Colour memory: " + detail + ". Not passed. Stays at level " + ms.after + ". One more miss in a row lowers it.</span>");
+      else if(ms.dir === "down") lines.push("<span class='bad'>Colour memory: " + detail + ". Missed twice in a row. Drops to level " + ms.after + " (" + memLabel(ms.after) + ").</span>");
+      else lines.push("<span class='bad'>Colour memory: " + detail + ". Missed twice in a row, but already at the easiest colour level.</span>");
+    }
+    G.results.push(rec);
+    var last = G.roundIdx + 1 >= G.plan.length;
+    if(!rec.mem){   // tracking only: feedback on the canvas bar
+      G.phase = "feedback";
+      var plain = lines.join("").replace(/<[^>]+>/g, "");
+      setMsg(plain, rec.trackCorrect ? "good" : "bad", last ? "See results" : "Next round", nextRound);
+    } else {
+      G.phase = "result"; setMsg(null);
+      var m2 = rec.mem, body = "<div class='rowlabel'>Your answer</div><div>" + chips(m2.answer, m2.correctPos, m2.answerTypes) + "</div>" +
+        "<div class='rowlabel'>Correct answer" + (m2.ask < m2.flashes ? " (the last " + m2.ask + ")" : "") + "</div><div>" + chips(m2.target, null, m2.answerTypes) + "</div>" +
+        (m2.ask < m2.flashes ? "<div class='rowlabel'>Everything that flashed, in order (as colours)</div><div>" + chips(m2.all) + "</div>" : "") +
+        "<div class='lines'>" + lines.join("\n") + "</div>";
+      $("rcPrompt").textContent = m2.passed ? "Recall: passed" : "Recall: not passed";
+      $("rcSlots").innerHTML = ""; $("rcSwatches").style.display = "none"; $("rcActions").style.display = "none";
+      $("rcBody").innerHTML = body + "<div class='rcActions'><button class='btn' id='rcNext'>" + (last ? "See results" : "Next round") + "</button></div>";
+      $("rcNext").addEventListener("click", nextRound);
+      $("recall").hidden = false;
+    }
+    setHud();
+  }
+
+  /* ================= summary ================= */
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud(); $("recall").hidden = true;
+    var res = G.results;
+    var bT = res.filter(function(r){ return r.type === "track"; }), bM = res.filter(function(r){ return r.type === "memory"; }), dl = res.filter(function(r){ return r.type === "dual"; });
+    function trackAcc(a){ return mean(a.map(function(r){ return r.trackCorrect ? 1 : 0; })); }
+    function memFrac(a){ return mean(a.map(function(r){ return r.mem.frac; })); }
+    function fullRate(a){ return mean(a.map(function(r){ return r.mem.full ? 1 : 0; })); }
+    function lvAvg(a, k){ return mean(a.map(function(r){ return r[k]; })); }
+    function sumMem(a, k){ return a.reduce(function(s, r){ return s + r.mem[k]; }, 0); }
+    function lv(x){ return x === null ? "–" : x.toFixed(1); }
+    function delta(a, b, unit, hib){
+      if(a === null || b === null) return "<span class='na'>–</span>";
+      var d = b - a, good = hib ? d >= 0 : d <= 0;
+      return "<span class='delta " + (Math.abs(d) < 1e-9 ? "" : (good ? "good" : "bad")) + "'>" + (d > 0 ? "+" : "") + (unit === "pp" ? Math.round(d * 100) + " pts" : d.toFixed(1)) + "</span>";
+    }
+    var tB = trackAcc(bT), tD = trackAcc(dl), mB = memFrac(bM), mD = memFrac(dl);
+    var rows = res.map(function(r){
+      var trk = r.trackCorrect === null ? "<span class='na'>–</span>" : "Lv " + r.trackLevel + " <span class='" + (r.trackCorrect ? "ok" : "no") + "'>" + (r.trackCorrect ? "correct" : "wrong") + "</span>";
+      var mem = r.mem ? "Lv " + r.memLevel + " (" + r.mem.flashes + " flash" + (r.mem.flashes === 1 ? "" : "es") + (r.mem.ask < r.mem.flashes ? ", last " + r.mem.ask : "") + "): " + r.mem.right + "/" + r.mem.ask + " <span class='" + (r.mem.passed ? "ok" : "no") + "'>" + (r.mem.passed ? "pass" : "miss") + "</span>" + (r.mem.intrusions ? " · " + r.mem.intrusions + " old colour" + (r.mem.intrusions === 1 ? "" : "s") : "") : "<span class='na'>–</span>";
+      return "<tr><td>" + r.idx + "</td><td>" + TYPE_LABEL[r.type] + "</td><td>" + trk + "</td><td>" + mem + "</td></tr>";
+    }).join("");
+    $("endCard").innerHTML =
+      "<h2>Drill complete</h2><div class='twocol'>" +
+        "<div class='box'><h3 style='margin-top:0'>Tracking</h3>" +
+          "<div class='kv'><span>Tracking-only correct</span><span>" + bT.filter(function(r){ return r.trackCorrect; }).length + " / " + bT.length + "</span></div>" +
+          "<div class='kv'><span>Together correct</span><span>" + dl.filter(function(r){ return r.trackCorrect; }).length + " / " + dl.length + "</span></div>" +
+          "<div class='kv'><span>Avg speed level, alone / together</span><span>" + lv(lvAvg(bT, "trackLevel")) + " / " + lv(lvAvg(dl, "trackLevel")) + "</span></div>" +
+          "<div class='kv'><span>Final speed level</span><span>" + G.track.level + "</span></div></div>" +
+        "<div class='box'><h3 style='margin-top:0'>Colour memory</h3>" +
+          "<div class='kv'><span>Colours right, alone (avg)</span><span>" + pct(mB) + "</span></div>" +
+          "<div class='kv'><span>Colours right, together (avg)</span><span>" + pct(mD) + "</span></div>" +
+          "<div class='kv'><span>Perfect recalls, together</span><span>" + dl.filter(function(r){ return r.mem.full; }).length + " / " + dl.length + "</span></div>" +
+          "<div class='kv'><span>Avg colour level, alone / together</span><span>" + lv(lvAvg(bM, "memLevel")) + " / " + lv(lvAvg(dl, "memLevel")) + "</span></div>" +
+          "<div class='kv'><span>Final colour level</span><span>" + G.mem.level + " (" + memLabel(G.mem.level) + ")</span></div></div>" +
+      "</div>" +
+      "<h3>Cost of doing both together</h3><div class='box'>" +
+        "<div class='kv'><span>Tracking accuracy: " + pct(tB) + " alone → " + pct(tD) + " together</span><span>" + delta(tB, tD, "pp", true) + "</span></div>" +
+        "<div class='kv'><span>Colours right: " + pct(mB) + " alone → " + pct(mD) + " together</span><span>" + delta(mB, mD, "pp", true) + "</span></div>" +
+        "<div class='kv'><span>Tracking level: " + lv(lvAvg(bT, "trackLevel")) + " alone → " + lv(lvAvg(dl, "trackLevel")) + " together</span><span>" + delta(lvAvg(bT, "trackLevel"), lvAvg(dl, "trackLevel"), "lv", true) + "</span></div>" +
+        "<div class='kv'><span>Colour level: " + lv(lvAvg(bM, "memLevel")) + " alone → " + lv(lvAvg(dl, "memLevel")) + " together</span><span>" + delta(lvAvg(bM, "memLevel"), lvAvg(dl, "memLevel"), "lv", true) + "</span></div>" +
+        "<div class='kv'><span>Old colours given instead of the latest (together)</span><span>" + sumMem(dl, "intrusions") + "</span></div>" +
+        "<p class='caveat'>Read this as a trend, not a precise measurement. Difficulty changes between rounds, and each baseline is only " + (bT.length || 1) + " round" + ((bT.length || 1) === 1 ? "" : "s") + " per skill, so one lucky or unlucky round can swing it. Use 2 baseline rounds per skill for steadier numbers. \"Old colours\" counts answers that were a colour from earlier in the round but not one of the latest ones asked for, which shows how well the memory is being updated.</p></div>" +
+      codeBox(res) + "<h3>Round by round</h3><table><thead><tr><th>#</th><th>Type</th><th>Tracking</th><th>Colour memory</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = ["Tracker + Colour Code", "Tracking accuracy: " + pct(tB) + " alone, " + pct(tD) + " together", "Colours right: " + pct(mB) + " alone, " + pct(mD) + " together"];
+      res.forEach(function(r){
+        lines.push("Round " + r.idx + " (" + TYPE_LABEL[r.type] + "): " + (r.trackCorrect === null ? "" : "tracking lv" + r.trackLevel + " " + (r.trackCorrect ? "correct" : "wrong") + "; ") +
+          (r.mem ? "colour lv" + r.memLevel + " " + r.mem.right + "/" + r.mem.ask : ""));
+      });
+      var btn = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")); btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy results"; }, 1400); }catch(e){}
+    });
+  }
+
+  /* ================= code practice ================= */
+  var PR = null;
+  function startPractice(){
+    var prompts = []; for(var i = 0; i < 4; i++){ prompts.push({ ci: i, form: "num" }); prompts.push({ ci: i, form: "let" }); }
+    PR = { list: shuffle(prompts), idx: 0, right: 0 };
+    $("startOverlay").hidden = true; $("practiceOverlay").hidden = false; practiceStep();
+  }
+  function practiceStep(){
+    var card = $("practiceCard");
+    if(PR.idx >= PR.list.length){
+      card.innerHTML = "<h2>Code practice</h2><p>" + PR.right + " of " + PR.list.length + " right.</p><div class='codecard'>" + $("codeCard").innerHTML + "</div><div class='rcActions'><button class='btn ghost' id='prAgain'>Practise again</button><button class='btn' id='prBack'>Back</button></div>";
+      $("prAgain").addEventListener("click", startPractice);
+      $("prBack").addEventListener("click", function(){ $("practiceOverlay").hidden = true; $("startOverlay").hidden = false; });
+      return;
+    }
+    var q = PR.list[PR.idx];
+    card.innerHTML = "<h2>Code practice (" + (PR.idx + 1) + " / " + PR.list.length + ")</h2><p>Which colour does this stand for?</p><div class='bigsym'>" + symOf(q.ci, q.form) + "</div><div class='swatches' id='prSw'></div><div class='small' id='prFb'>&nbsp;</div>";
+    CFG.MEM.COLORS.forEach(function(c, ci){
+      var b = document.createElement("button"); b.className = "swbtn"; b.type = "button";
+      b.innerHTML = "<span class='dot' style='background:" + c.hex + "'></span>" + c.name;
+      b.addEventListener("click", function(){
+        var ok = (ci === q.ci); if(ok) PR.right++;
+        $("prFb").textContent = ok ? "Right." : "Not quite: " + symOf(q.ci, q.form) + " is " + CFG.MEM.COLORS[q.ci].name + ".";
+        $("prFb").style.color = ok ? "#3ecf8e" : "#e8604c";
+        var all = $("prSw").children; for(var k = 0; k < all.length; k++) all[k].disabled = true;
+        PR.idx++; setTimeout(practiceStep, ok ? 500 : 1300);
+      });
+      $("prSw").appendChild(b);
+    });
+  }
+  function refillMemLevels(){
+    var ml = $("optMemLevel"), cur = ml.value || CFG.MEM.START_LEVEL; ml.innerHTML = "";
+    for(var i = 1; i <= CFG.MEM.MAX; i++){ var o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + ": " + memLabel(i); ml.appendChild(o); }
+    ml.value = cur;
+  }
+  function codeBox(res){
+    var its = []; res.forEach(function(r){ if(r.mem && r.mem.items) r.mem.items.forEach(function(x){ its.push(x); }); });
+    function ok(a){ return a.filter(function(x){ return x.ok; }).length; }
+    function cell(a){ return a.length ? pct(ok(a) / a.length) + " (" + ok(a) + "/" + a.length + ")" : "–"; }
+    var sw = its.filter(function(x){ return x.kind === "switch"; }), rp = its.filter(function(x){ return x.kind === "repeat"; });
+    var f = function(k){ return its.filter(function(x){ return x.form === k; }); };
+    var diff = (sw.length && rp.length) ? Math.round((ok(sw) / sw.length - ok(rp) / rp.length) * 100) : null;
+    return "<h3>Code layer</h3><div class='box'>" +
+      "<div class='kv'><span>Right after a change of code (e.g. number then letter)</span><span>" + cell(sw) + "</span></div>" +
+      "<div class='kv'><span>Right when the code stayed the same</span><span>" + cell(rp) + "</span></div>" +
+      "<div class='kv'><span>Switch effect (change minus same)</span><span>" + (diff === null ? "–" : (diff > 0 ? "+" : "") + diff + " pts") + "</span></div>" +
+      "<div class='kv'><span>Right when flashed as numbers / letters / colours</span><span>" + cell(f("num")) + " / " + cell(f("let")) + " / " + cell(f("col")) + "</span></div>" +
+      "<p class='caveat'>These counts are small, so treat them as a rough pattern. The switch effect only appears on levels that mix codes. A lower score after a change of code than after a repeat is what a switching cost would look like; this drill does not prove it measures cognitive flexibility. Each item is counted by whether its colour was recalled correctly.</p></div>";
+  }
+  function updatePlanText(){
+    var b = parseInt($("optBase").value, 10) || 1;
+    $("planText").textContent = "Round plan: " + b + " tracking-only, " + b + " colour-memory-only, then " + CFG.ROUNDS_DUAL + " both-together rounds (" + (b * 2 + CFG.ROUNDS_DUAL) + " rounds in total).";
+  }
+  function showStart(){
+    G.phase = "idle"; G.roundIdx = -1; G.type = null; G.run = null; G.rc = null;
+    $("recall").hidden = true; setupBalls(); setMsg(null); setHud(); updatePlanText();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= simulation ================= */
+  function moveBalls(dt){
+    var speedPx = CFG.TRACK.BASE_SPEED * Math.min(pf.w, pf.h) * speedMult(G.track.level);
+    var rw = pf.w - 2 * R, rh = pf.h - 2 * R;
+    G.balls.forEach(function(b){
+      b.u += b.d[0] * speedPx * dt / rw; b.v += b.d[1] * speedPx * dt / rh;
+      if(b.u < 0){ b.u = 0; b.d = [Math.abs(b.d[0]), b.d[1]]; } else if(b.u > 1){ b.u = 1; b.d = [-Math.abs(b.d[0]), b.d[1]]; }
+      if(b.v < 0){ b.v = 0; b.d = [b.d[0], Math.abs(b.d[1])]; } else if(b.v > 1){ b.v = 1; b.d = [b.d[0], -Math.abs(b.d[1])]; }
+      if(G.runTime >= b.next){
+        var nd; do{ nd = DIRS[Math.floor(Math.random() * DIRS.length)]; } while(nd === b.d);
+        b.d = nd; b.next = G.runTime + rand(CFG.TRACK.TURN_MIN, CFG.TRACK.TURN_MAX);
+      }
+    });
+    for(var i = 0; i < G.balls.length; i++){
+      for(var j = i + 1; j < G.balls.length; j++){
+        var a = G.balls[i], c = G.balls[j], pa = pos(a), pc = pos(c);
+        var dx = pc.x - pa.x, dy = pc.y - pa.y, dist = Math.hypot(dx, dy);
+        if(dist < 2 * R){
+          var t = a.d; a.d = c.d; c.d = t;
+          var nx = 1, ny = 0; if(dist > 0.001){ nx = dx / dist; ny = dy / dist; }
+          var push = (2 * R - dist) / 2 + 0.5;
+          a.u = Math.max(0, Math.min(1, a.u - nx * push / rw)); a.v = Math.max(0, Math.min(1, a.v - ny * push / rh));
+          c.u = Math.max(0, Math.min(1, c.u + nx * push / rw)); c.v = Math.max(0, Math.min(1, c.v + ny * push / rh));
+        }
+      }
+    }
+  }
+
+  function update(dt){
+    if(G.phase === "ready"){
+      G.phaseTime += dt; if(G.phaseTime >= G.readyDur) beginRun();
+      setHud(); return;
+    }
+    if(G.phase !== "run") return;
+    G.runTime += dt;
+    if(G.type !== "memory") moveBalls(dt);
+    if(G.run){
+      var r = G.run;
+      if(r.active && G.runTime >= r.active.until) r.active = null;
+      while(r.next < r.flashes.length && G.runTime >= r.flashes[r.next].t){
+        var f = r.flashes[r.next]; r.active = { ball: f.ball, color: f.color, form: f.form, sym: f.sym, until: G.runTime + f.dur }; r.next++;
+      }
+    }
+    if(G.runTime >= G.roundSeconds) endRun();
+    setHud();
+  }
+
+  /* ================= drawing ================= */
+  function ball(x, y, kind, colorHex){
+    var g = ctx.createRadialGradient(x - R * 0.32, y - R * 0.32, R * 0.1, x, y, R);
+    if(kind === "gold"){ g.addColorStop(0, "#ffe08a"); g.addColorStop(1, "#d99a12"); }
+    else if(kind === "dim"){ g.addColorStop(0, "#9aa2b0"); g.addColorStop(1, "#6a7281"); }
+    else if(kind === "flash"){ g.addColorStop(0, "#ffffff"); g.addColorStop(0.25, colorHex); g.addColorStop(1, colorHex); }
+    else if(kind === "sym"){ g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#d4dae6"); }
+    else { g.addColorStop(0, "#f2f4f8"); g.addColorStop(1, "#aab2c0"); }
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    if(kind === "sym"){ ctx.strokeStyle = "#ffffff"; ctx.globalAlpha = 0.5; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R + 5, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+    if(kind === "flash"){ ctx.strokeStyle = colorHex; ctx.globalAlpha = 0.55; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R + 5, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+  function ring(x, y, rad, color, width){ ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.stroke(); }
+  function tag(x, y, text, color){ ctx.fillStyle = color; ctx.font = "600 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(text, x, y); }
+  function draw(now){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0f1218"; ctx.fillRect(pf.x, pf.y, pf.w, pf.h);
+    ctx.strokeStyle = "#232a36"; ctx.lineWidth = 1; ctx.strokeRect(pf.x + 0.5, pf.y + 0.5, pf.w - 1, pf.h - 1);
+    var showNums = false;     // ball numbers are off here: they would clash with the code numbers; balls are picked by clicking
+    if(G.phase === "ready" || G.phase === "idle" || (G.phase === "run" && G.showCode)) drawLegend();
+    var highlight = (G.phase === "ready" && G.type !== "memory");
+    var act = (G.phase === "run" && G.run) ? G.run.active : null;
+    if(G.phase === "recall" || G.phase === "result"){ return; }
+    G.balls.forEach(function(b, i){
+      var p = pos(b), kind;
+      if(act && act.ball === i) kind = (act.form === "col") ? "flash" : "sym";
+      else kind = (highlight && isTarget(i)) ? "gold" : ((G.phase === "idle" || G.type === "memory") ? "dim" : "plain");
+      ball(p.x, p.y, kind, act && act.ball === i ? act.color.hex : null);
+      if(kind === "sym"){
+        ctx.fillStyle = "#10131a"; ctx.font = "800 " + Math.round(R * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(act.sym, p.x, p.y + 1);
+      }
+      if(showNums){
+        ctx.fillStyle = "#10131a"; ctx.font = "700 " + Math.round(R * 0.95) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(b.num), p.x, p.y + 1);
+      }
+    });
+    if(highlight) drawTargetRings(now);
+    drawAnswerRings();
+    if((G.phase === "feedback" || G.phase === "tfb") && G.type !== "memory"){
+      drawFeedbackRings();
+    }
+    canvas.style.cursor = (G.phase === "answer") ? "pointer" : "default";
+  }
+
+  var last = performance.now();
+  function loop(ts){
+    var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+    update(dt); draw(ts); requestAnimationFrame(loop);
+  }
+
+  /* ================= input ================= */
+  canvas.addEventListener("pointerdown", function(ev){
+    if(G.phase !== "answer") return;
+    var r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, best = -1, bestD = Infinity;
+    G.balls.forEach(function(b, i){ var p = pos(b), d = Math.hypot(x - p.x, y - p.y); if(d < bestD){ bestD = d; best = i; } });
+    if(best >= 0 && bestD <= R + 14) pick(best);
+  });
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "recall" && G.rc){
+      if(ev.key === "Backspace"){ ev.preventDefault(); G.rc.slots.pop(); renderRecall(); }
+      else if(ev.key === "Enter" && G.rc.slots.length >= G.rc.ask){ ev.preventDefault(); lockIn(); }
+    }
+  });
+
+  /* ================= wiring ================= */
+  (function(){
+    var tl = $("optTrackLevel"), ml = $("optMemLevel"), i, o;
+    for(i = 1; i <= 10; i++){ o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + " (×" + speedMult(i).toFixed(2) + ")"; tl.appendChild(o); }
+    tl.value = CFG.TRACK.START_LEVEL;
+    for(i = 1; i <= CFG.MEM.MAX; i++){ o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + ": " + memLabel(i); ml.appendChild(o); }
+    ml.value = CFG.MEM.START_LEVEL;
+  })();
+  $("optCode").addEventListener("change", function(){ CODE.mode = $("optCode").value; newCode(CODE.mode !== "fixed"); renderCodeCard(); });
+  $("optForms").addEventListener("change", function(){
+    G.formsOverride = ({ follow: null, num: ["num"], let: ["let"], col: ["col"], mix: ["num", "let", "col"] })[$("optForms").value] || null; refillMemLevels();
+  });
+  $("practiceBtn").addEventListener("click", startPractice);
+  renderCodeCard();
+  updatePlanText();
+  $("optBase").addEventListener("change", updatePlanText);
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){ if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen(); });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setupBalls(); setHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Half-Ice: Who&#39;s Open? (strategic plays, full width)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --accent:#2f86ff; --good:#46c37b; --bad:#e8604c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{max-width:calc(72vh * 16 / 9);margin-left:auto;margin-right:auto;display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600} .hud small{color:var(--muted)}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:calc(72vh * 16 / 9);margin:0 auto}
+  canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:manipulation}
+  .msgbar{min-height:96px;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;background:#0f1218;border-top:1px solid var(--line)}
+  .msgbar .txt{font-size:16px;line-height:1.4;white-space:pre-line;text-align:center;max-width:760px}
+  .txt.good{color:var(--good)} .txt.bad{color:var(--bad)}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.95);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden],.msgbar[hidden],button[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:640px;width:100%}
+  .card.wide{max-width:900px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;max-width:calc(72vh * 16 / 9);margin-left:auto;margin-right:auto}
+  .box{background:#11151d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .na{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:8px 0 4px;font-size:14px}
+  .legend i{display:inline-block;width:18px;height:18px;vertical-align:middle;margin-right:6px;border-radius:50%;border:4px solid}
+  .foot{color:var(--muted);font-size:12px;margin:8px auto 0;max-width:calc(72vh * 16 / 9)}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Half-Ice: Who's Open? <small style="color:var(--muted);font-weight:400">strategic plays, full width</small></h1>
+  <p class="sub">First-person view: the attackers run set plays. Players are numbered left to right at the start. Pass to the teammate who will be open when the puck gets there: press his number or click him. The most dangerous open spot scores the most.</p>
+
+  <div class="hud">
+    <span>Round <b id="hRound">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>Play <b id="hTrial">–</b></span>
+    <span>Points <b id="hPts">–</b></span>
+    <span>Rule <b id="hRule">–</b></span>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Who's open: strategic plays, full width</h2><p>You have the puck. The attackers run set plays against a defence that marks, holds zones and shades lanes. Pick the teammate who will be open <b>when the puck arrives</b>: press his number (or click him). The pass gets through only if no defender (orange) can reach the puck.</p><div class='legend'><span><i style='border-color:#2fae66'></i><b>Green line</b>: a pass right now would get through</span><span><i style='border-color:#e8604c'></i><b>Red dashed line</b>: it would be cut off</span></div><p>An easy pass to the wall is often open. The points go to the player in the most dangerous spot with room, so sometimes it pays to wait for him. The lane lines show at levels 1 to 3 only.</p><p><b>Points.</b> A completed pass is worth 1. You earn <b>+2</b> more when your receiver is in the most dangerous spot with room (close to the net, in front of it, with space around him) compared with the best option you had, and <b>+1</b> for a good option. Passing to a safe player on the wall earns the 1 point only.</p><p><b>Second pass (optional).</b> Switch it on in the start card. After a completed pass the view jumps to the receiver, who has a moment to pass again by pressing a teammate's number or clicking him. If nobody is in his view, the play simply ends.</p><p><b>Third layer (optional): the shot.</b> Switch it on in the start card. Before the plays start in each round, one to four symbols (colour, number, letter or shape) flash one at a time. Remember them in order. The code is red = 1 = A = circle, blue = 2 = B = square, green = 3 = C = triangle, yellow = 4 = D = diamond. By default the list grows with the level: 1 symbol at levels 1 and 2, 2 at levels 3 and 4, 3 at levels 5 and 6, 4 at levels 7 and 8. Each time you complete the second pass, the goal appears with a symbol in each corner. Shoot at the corner that matches the next symbol in your list (click it, or press 1 to 4). A correct shot earns 2 points. The corners can show the same kind of symbol (exact), one different kind of symbol (coded, for example numbers when you saw a colour), or a different kind in every corner (mixed code: a colour, a number, a letter and a shape, where the right corner is the one that stands for your symbol under the code, and is never the same kind as the symbol you saw). You translate using a key shown before the round. By default the corners go from exact (levels 1-2) to coded (levels 3-5) to mixed (levels 6-8). The time allowed for the shot can be set from 3 to 15 seconds. This adds a memory load; it does not change how rounds pass or how levels move.</p><p class='small'>Prototype notes: plays are generated by the computer, not taken from real games. The attacker routes (slot cut, back door, cross-ice seam, net-front slip, wall outlet) and the defender behaviour (mark, zone, lane-shading with a reaction delay) are my simplified versions of common ideas, not taken from a coaching source, so have a hockey coach look at them. The danger score is my own rough approximation, not a published model. Pass speed is fixed (45 ft/s, my guess at a firm pass). Level settings are first guesses. Timing runs at about 16 ms steps, so times are for comparing a player with themselves. The line uses red and green with a second clue (solid or dashed), so check it with any colour-blind athletes.</p>
+        <div class="grid">
+          <div><label for="optLevel">Starting level</label><select id="optLevel"></select></div>
+          <div><label for="optRounds">Rounds</label><select id="optRounds"><option value="4">4</option><option value="6" selected>6</option><option value="8">8</option></select></div>
+          <div><label for="optTrials">Plays per round</label><select id="optTrials"><option value="12">12 (shorter)</option><option value="16" selected>16</option><option value="24">24</option></select></div>
+          <div><label for="optSecond">Second pass by the receiver</label><select id="optSecond"><option value="0" selected>Off</option><option value="1">On</option></select></div>
+          <div><label for="optShot">Third layer: shot at the goal</label><select id="optShot"><option value="0" selected>Off</option><option value="1">On (turns the second pass on)</option></select></div>
+          <div><label for="optSeq">Symbols to remember</label><select id="optSeq"><option value="auto" selected>Rises with level (1, then 2, 3, 4)</option><option value="1">1</option><option value="2">2 (in order)</option><option value="3">3 (in order)</option><option value="4">4 (in order)</option></select></div>
+          <div><label for="optCode">Symbol type</label><select id="optCode"><option value="mix" selected>Mix of all</option><option value="colour">Colours</option><option value="number">Numbers</option><option value="letter">Letters</option><option value="shape">Shapes</option></select></div>
+          <div><label for="optMap">Goal corners show</label><select id="optMap"><option value="auto" selected>Rises with level (exact, then coded, then mixed)</option><option value="exact">The same symbol (exact)</option><option value="rep">One different kind of symbol, all corners (coded)</option><option value="mixed">A different kind in every corner (mixed code)</option></select></div>
+          <div><label for="optShotSec">Time to take the shot</label><select id="optShotSec"><option value="3">3 s</option><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select></div>
+        </div>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Rink drawn to standard dimensions (200 ft × 85 ft, this view shows one half). The attackers and defenders use the full width of the ice. Check dimensions and rules for your age group before using it in a program. Not a medical or diagnostic test.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var TITLE = "Half-Ice: Who's Open? strategic plays, full width";
+
+  /* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: "hockey-whos-open-3d", payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  /* ================= SETTINGS (edit these while refining the drill) ================= */
+  var MODE = "open";           // "hold" = Pass or Hold (one called teammate), "open" = Who's Open (pick the teammate)
+  var CFG = {
+    PUCK_SPEED: 45,                // ft/s. The puck takes time to arrive, so you must lead the pass.
+    REACH: 3.6,                    // a defender breaks up the pass if he gets within this many ft of the puck
+    GRID: 0.05,                    // seconds between the moments the generator checks
+    PLAY_MIN: 3.4, PLAY_MAX: 4.0,  // seconds you have to make the first pass
+    T2: 2.4,                       // seconds the receiver has to make the second pass
+    MOVE_SEC: 0.45,                // camera glide from the passer's eyes to the receiver's eyes
+    MIN_PRESS: 0.3,                // a press sooner than this after the play starts counts as a guess ("early")
+    FEEDBACK_SECONDS: 1.3,
+    SEPARATION: 1.8,               // players closer than this (ft) are rejected when a play is built
+    SLOW_AFTER_MISSES: 2,
+    PASS_HIT: 0.80, PASS_HOLD: 0.75, PASS_OPEN: 0.75, PASS_BONUS: 0.40,   // Who's Open also needs this share of completed passes to earn a bonus
+    BEST_RATIO: 0.90, GOOD_RATIO: 0.75, MIN_DANGER: 0.25,   // points: your receiver's position score vs the best option available at that moment
+    TEND: 10.5,                    // seconds of play baked for every skater (first pass, flight, second pass)
+    DEF_PRED: 0.8,                 // how much of his own reaction delay a defender makes up by anticipating the attacker's velocity
+    DEF_ACC: 26,                   // defender acceleration limit (ft/s per second)
+    START_LEVEL: 1, MAX_LEVEL: 8,
+    LEVELS: [   // win = shortest time (s) the lane stays open | mates/defs = attackers and defenders | lag = defender reaction delay (s) | vdef = defender speed (ft/s)
+                // speedF = how fast the attackers' routes run (smaller = quicker) | pGo = share of plays where a pass will get through | pTrap = share of the no-pass plays that look open at first
+                // pTempt = share of plays (Who's Open) where a tempting but worse option is also open | cue "lane" = live line shows whether a pass now would get through
+      { win: 1.40, mates: 3, defs: 3, lag: [0.45, 0.70], vdef: [7, 9],   speedF: 1.00, pGo: 0.75, pTrap: 0,   pTempt: 0,   cue: "lane" },
+      { win: 1.20, mates: 3, defs: 3, lag: [0.40, 0.65], vdef: [7, 10],  speedF: 1.00, pGo: 0.75, pTrap: 0,   pTempt: 0.3, cue: "lane" },
+      { win: 1.00, mates: 3, defs: 4, lag: [0.35, 0.60], vdef: [8, 10],  speedF: 0.95, pGo: 0.70, pTrap: 0.3, pTempt: 0.5, cue: "lane" },
+      { win: 0.90, mates: 4, defs: 4, lag: [0.30, 0.55], vdef: [8, 11],  speedF: 0.90, pGo: 0.70, pTrap: 0.4, pTempt: 0.6, cue: "none" },
+      { win: 0.80, mates: 4, defs: 4, lag: [0.25, 0.50], vdef: [9, 11],  speedF: 0.85, pGo: 0.70, pTrap: 0.5, pTempt: 0.7, cue: "none" },
+      { win: 0.70, mates: 4, defs: 5, lag: [0.20, 0.45], vdef: [9, 12],  speedF: 0.80, pGo: 0.70, pTrap: 0.6, pTempt: 0.8, cue: "none" },
+      { win: 0.60, mates: 4, defs: 5, lag: [0.20, 0.40], vdef: [10, 12], speedF: 0.75, pGo: 0.70, pTrap: 0.6, pTempt: 0.8, cue: "none" },
+      { win: 0.50, mates: 4, defs: 5, lag: [0.15, 0.35], vdef: [10, 13], speedF: 0.70, pGo: 0.70, pTrap: 0.7, pTempt: 0.9, cue: "none" }
+    ]
+  };
+  var RINK = { L: 100, Wd: 85, corner: 28, goalLine: 11, blueLine: 75, crease: 6, dotX: 31, dotDY: 22, circle: 15 };
+  var ZONE = { x0: 14, x1: 74, y0: 5, y1: 80 };
+  var GOALIE = { x: 13.5, y: 42.5 };
+  var NET = { x: 11, y: 42.5 };
+  /* ================================================================================== */
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1, S = 8, OX = 0, OY = 0;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function sd(a){ if(a.length < 2) return null; var m = mean(a); return Math.sqrt(a.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (a.length - 1)); }
+  function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function pct(x){ return x === null ? "–" : Math.round(x * 100) + "%"; }
+  function ms(x){ return x === null ? "–" : Math.round(x) + " ms"; }
+
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    S = Math.min(W / 104, H / 88);
+    OX = (W - RINK.L * S) / 2; OY = (H - RINK.Wd * S) / 2;
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+  function px(x){ return OX + x * S; } function py(y){ return OY + y * S; }
+
+  /* ================= geometry ================= */
+  /* ================= FIRST-PERSON VIEW (trial version) =================
+     The scene is still computed in rink feet exactly as in the top-down drill. Only the picture changes:
+     a camera at eye height looks up-ice (toward the net, -x) and every point is projected with simple perspective.
+     Screen left/right: the rink's y axis runs right-to-left (smaller y appears on the RIGHT). */
+  var FP = { fovHalf: 1.3, eye: 5.2, horizon: 0.40 };   // 90 degree field of view, eye height 5.2 ft
+  function fpF(){ return (W / 2) / FP.fovHalf; }
+  function fpProjH(p, cam, h){ var q = fpProj(p, cam); if(!q) return null; return { x: q.x, y: q.y - h * q.s, s: q.s, z: q.z }; }
+  function fpGroundLine(pts, close, stroke, lw, fill){
+    var q = pts.map(function(p){ return fpProj(p, FP.cam); });
+    if(fill){ if(q.every(function(a){ return a; })){ ctx.beginPath(); q.forEach(function(a, i){ if(i) ctx.lineTo(a.x, a.y); else ctx.moveTo(a.x, a.y); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } }
+    if(!stroke) return;
+    ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.beginPath();
+    var pen = false, n = q.length + (close ? 1 : 0);
+    for(var i = 0; i < n; i++){ var a = q[i % q.length]; if(!a){ pen = false; continue; } if(!pen){ ctx.moveTo(a.x, a.y); pen = true; } else ctx.lineTo(a.x, a.y); }
+    ctx.stroke();
+  }
+  function fpCircleGround(cx, cy, r, stroke, lw, fill){ var pts = [], k; for(k = 0; k < 48; k++){ var a = k / 48 * Math.PI * 2; pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }); } fpGroundLine(pts, true, stroke, lw, fill); }
+  function fpCarrierStart(){ return { x: rand(40, 70), y: rand(28, 57) }; }
+  function fpAhead(carrier, inZ){
+    for(var g = 0; g < 60; g++){
+      var a = Math.PI + rand(-0.7, 0.7), d = rand(12, 55), p = { x: carrier.x + Math.cos(a) * d, y: carrier.y + Math.sin(a) * d };
+      if(inZ(p)) return p;
+    }
+    return { x: carrier.x - 25, y: carrier.y };
+  }
+  var FPDX = 10;
+  function fpStart(p){ return { x: Math.min(88, p.x + FPDX), y: p.y + rand(-2, 2) }; }
+
+  function fpProj(p, cam){
+    var yaw = cam.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), dx = cam.x - p.x, dy = p.y - cam.y, z = dx * c + dy * s; if(z < 1.5) return null;
+    var lat = -dx * s + dy * c, F = fpF(); return { x: W / 2 - F * lat / z, y: H * FP.horizon + F * FP.eye / z, s: F / z, z: z };
+  }
+  function fpInView(p, cam, zMin){ var yaw = cam.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), dx = cam.x - p.x, dy = p.y - cam.y, z = dx * c + dy * s, lat = -dx * s + dy * c; return z >= (zMin || 8) && Math.abs(lat) <= z * 0.95 * FP.fovHalf; }
+  function fpOrder(cam, mates){   // indices of mates sorted left to right on screen
+    var yaw = cam.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+    function key(p){ var dx = cam.x - p.x, dy = p.y - cam.y, z = dx * c + dy * s, lat = -dx * s + dy * c; return -lat / Math.max(0.5, z); }
+    var idx = mates.map(function(_, i){ return i; });
+    idx.sort(function(a, b){ return key(mates[a]) - key(mates[b]); });
+    return idx;
+  }
+  function yawToNet(p){ var dx = p.x - NET.x, dy = NET.y - p.y; if(dx < 6) return 0; return clamp(Math.atan2(dy, dx), -1.1, 1.1); }
+  function fpBackdrop(cam){
+    FP.cam = cam;
+    var F = fpF(), hy = H * FP.horizon, yaw = cam.yaw || 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    var g = ctx.createLinearGradient(0, 0, 0, hy); g.addColorStop(0, "#080b10"); g.addColorStop(1, "#202a3a"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    function C3(x, y, h){ var dx = cam.x - x, dy = y - cam.y; return { z: dx * cy + dy * sy, lat: -dx * sy + dy * cy, v: FP.eye - h }; }
+    function clip(pts){
+      var zn = 1.2, out = [], i; for(i = 0; i < pts.length; i++){ var a = pts[i], b = pts[(i + 1) % pts.length], ai = a.z >= zn, bi = b.z >= zn;
+        if(ai) out.push(a); if(ai !== bi){ var t = (zn - a.z) / (b.z - a.z); out.push({ z: zn, lat: a.lat + (b.lat - a.lat) * t, v: a.v + (b.v - a.v) * t }); } } return out;
+    }
+    function quad(vs, fill, stroke, lw){
+      var pts = clip(vs.map(function(q){ return C3(q[0], q[1], q[2]); })); if(pts.length < 3) return;
+      ctx.beginPath(); pts.forEach(function(p, i){ var sx = W / 2 - F * p.lat / p.z, sy2 = hy + F * p.v / p.z; if(i) ctx.lineTo(sx, sy2); else ctx.moveTo(sx, sy2); }); ctx.closePath();
+      if(fill){ ctx.fillStyle = fill; ctx.fill(); } if(stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+    }
+    var ice = ctx.createLinearGradient(0, hy, 0, H); ice.addColorStop(0, "#bcd3e6"); ice.addColorStop(1, "#eef6fc");
+    quad([[0, 0, 0], [100, 0, 0], [100, 85, 0], [0, 85, 0]], ice);
+    // boards and stands: end wall (x = 0) and both side walls (y = 0 and y = 85)
+    quad([[0, 0, 12], [0, 85, 12], [0, 85, 4], [0, 0, 4]], "#2b3547");
+    quad([[0, 0, 4], [0, 85, 4], [0, 85, 0], [0, 0, 0]], "#f2f5f8");
+    quad([[0, 0, 1.6], [0, 85, 1.6], [0, 85, 1.0], [0, 0, 1.0]], "#c8342f");
+    [0, 85].forEach(function(Y){
+      quad([[0, Y, 12], [100, Y, 12], [100, Y, 4], [0, Y, 4]], "#262f40");
+      quad([[0, Y, 4], [100, Y, 4], [100, Y, 0], [0, Y, 0]], "#dde3ea");
+      quad([[0, Y, 1.6], [100, Y, 1.6], [100, Y, 1.0], [0, Y, 1.0]], "#c8342f");
+    });
+    // markings
+    var lw0 = Math.max(1.5, F * 0.08 / Math.max(10, Math.hypot(cam.x - 11, cam.y - 42.5)));
+    fpGroundLine([{ x: RINK.goalLine, y: 0 }, { x: RINK.goalLine, y: 85 }], false, "#d33a3a", lw0);
+    [-1, 1].forEach(function(sg){ var cyy = RINK.Wd / 2 + sg * RINK.dotDY; fpCircleGround(RINK.dotX, cyy, RINK.circle, "#d33a3a", 2); fpCircleGround(RINK.dotX, cyy, 1, "#d33a3a", 1, "#d33a3a"); });
+    var cr = []; for(var k = 0; k <= 16; k++){ var a = -Math.PI / 2 + k / 16 * Math.PI; cr.push({ x: RINK.goalLine + Math.cos(a) * RINK.crease, y: RINK.Wd / 2 + Math.sin(a) * RINK.crease }); }
+    fpGroundLine(cr, true, "#d33a3a", 2, "rgba(80,150,230,.35)");
+    // net
+    quad([[11, 45.5, 4], [7, 45.5, 4], [7, 45.5, 0], [11, 45.5, 0]], "rgba(255,255,255,.12)");
+    quad([[11, 39.5, 4], [7, 39.5, 4], [7, 39.5, 0], [11, 39.5, 0]], "rgba(255,255,255,.12)");
+    quad([[7, 45.5, 4], [7, 39.5, 4], [7, 39.5, 0], [7, 45.5, 0]], "rgba(255,255,255,.18)");
+    quad([[11, 45.5, 4], [11, 39.5, 4], [11, 39.5, 0], [11, 45.5, 0]], "rgba(255,255,255,.10)", "#d33a3a", Math.max(2, lw0 * 1.4));
+  }
+
+  /* A skater seen from behind at ground point p. o: { jersey, trim, helmet, label, face } */
+  function fpFigure(p, cam, o){
+    var q = fpProj(p, cam); if(!q) return null;
+    var s = q.s, x = q.x, y = q.y;
+    ctx.save(); if(o.lean){ ctx.translate(x, y); ctx.transform(1, 0, -o.lean, 1, 0, 0); ctx.translate(-x, -y); }
+    ctx.fillStyle = "rgba(20,30,50,.22)"; ctx.beginPath(); ctx.ellipse(x, y, 1.5 * s, Math.max(2, 1.5 * s * FP.eye / q.z), 0, 0, Math.PI * 2); ctx.fill();
+    // stick
+    ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = Math.max(1.5, 0.28 * s); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x + 1.2 * s, y - 2.6 * s); ctx.lineTo(x + 2.3 * s, y - 0.1 * s); ctx.stroke();
+    // legs and skates
+    ctx.fillStyle = "#18202e"; ctx.fillRect(x - 0.95 * s, y - 2.3 * s, 0.75 * s, 2.2 * s); ctx.fillRect(x + 0.2 * s, y - 2.3 * s, 0.75 * s, 2.2 * s);
+    ctx.fillStyle = "#9aa6b6"; ctx.fillRect(x - 1.05 * s, y - 0.2 * s, 0.95 * s, 0.25 * s); ctx.fillRect(x + 0.1 * s, y - 0.2 * s, 0.95 * s, 0.25 * s);
+    // torso
+    ctx.fillStyle = o.jersey; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x - 1.25 * s, y - 4.75 * s, 2.5 * s, 2.7 * s, 0.5 * s); else ctx.rect(x - 1.25 * s, y - 4.75 * s, 2.5 * s, 2.7 * s); ctx.fill();
+    ctx.fillStyle = o.trim; ctx.fillRect(x - 1.25 * s, y - 3.0 * s, 2.5 * s, 0.35 * s);
+    // arms
+    ctx.fillStyle = o.jersey; ctx.fillRect(x - 1.75 * s, y - 4.5 * s, 0.6 * s, 2.0 * s); ctx.fillRect(x + 1.15 * s, y - 4.5 * s, 0.6 * s, 2.0 * s);
+    // head and helmet
+    ctx.fillStyle = o.helmet; ctx.beginPath(); ctx.arc(x, y - 5.35 * s, 0.7 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(x - 0.2 * s, y - 5.55 * s, 0.2 * s, 0, Math.PI * 2); ctx.fill();
+    if(o.num){ ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.max(8, Math.round(1.3 * s)) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.num, x, y - 3.9 * s); }
+    if(o.label){
+      var r = Math.max(13, 0.95 * s), by = y - 7.0 * s - r * 0.3;
+      ctx.fillStyle = "#101722"; ctx.beginPath(); ctx.arc(x, by, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#f3b62d"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.round(r * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.label, x, by + 1);
+    }
+    ctx.restore();
+    return { x: x, y: y, s: s, z: q.z, box: { x0: x - 2.2 * s, x1: x + 2.6 * s, y0: y - 6.2 * s, y1: y + 0.4 * s } };
+  }
+  function fpRing(p, cam, R, color, lw, alpha){
+    var q = fpProj(p, cam); if(!q) return;
+    var rx = R * q.s, ry = rx * FP.eye / q.z;
+    ctx.save(); ctx.globalAlpha = alpha === undefined ? 1 : alpha; ctx.strokeStyle = color; ctx.lineWidth = lw || 3;
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, rx, Math.max(2, ry), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
+  function fpLane(cam, to, color, dashed, lw){
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw || 4; if(dashed) ctx.setLineDash([14, 10]);
+    ctx.beginPath(); var pen = false;
+    for(var k = 0; k <= 30; k++){ var t = 0.04 + 0.96 * k / 30, p = { x: cam.x + (to.x - cam.x) * t, y: cam.y + (to.y - cam.y) * t }, q = fpProj(p, cam); if(!q) continue; if(!pen){ ctx.moveTo(q.x, q.y); pen = true; } else ctx.lineTo(q.x, q.y); }
+    ctx.stroke(); ctx.restore();
+  }
+  function fpOwnStick(){   // the athlete's own stick and puck at the bottom of the view
+    var x = W * 0.5, y = H * 0.90;
+    ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = 11; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(W * 0.80, H * 1.04); ctx.lineTo(x + 34, y + 2); ctx.stroke();
+    ctx.strokeStyle = "#171717"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x + 34, y + 2); ctx.lineTo(x - 30, y + 6); ctx.stroke();
+    return { x: x, y: y };
+  }
+  function fpPuck(x, y, r){ ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill(); }
+  var FP_TEAM = { jersey: "#2f86ff", trim: "#ffffff", helmet: "#1c4fb0" }, FP_OPP = { jersey: "#ff9f1a", trim: "#7a3d00", helmet: "#8a4a00" }, FP_GOALIE = { jersey: "#c9791a", trim: "#fff", helmet: "#6b3e08" };
+
+  function distToSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function nearestOnSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return { x: a.x + t * dx, y: a.y + t * dy };
+  }
+  /* ================= strategic play model =================
+     Attackers run set-play routes (smooth curves through waypoints). Defenders are SIMULATED: each one marks an attacker (goal-side, ball-side),
+     holds a zone, or shades the passing lane, sees the attackers a moment late (reaction lag) and skates at a limited speed and acceleration.
+     Lanes therefore open for hockey reasons: a defender gets beaten by a cut, ball-watches, or is dragged out of position.
+     A pass is LED (the puck goes to where the teammate will be) and gets through only if no defender comes within REACH of the puck on its way. */
+  var TS = 0.0125, NT = Math.ceil(CFG.TEND / TS) + 3;
+  function pos(e, t){
+    var f = Math.max(0, t) / TS, k = f | 0; if(k >= NT - 1){ k = NT - 2; f = k; } var a = f - k;
+    return { x: e.tx[k] + (e.tx[k + 1] - e.tx[k]) * a, y: e.ty[k] + (e.ty[k + 1] - e.ty[k]) * a };
+  }
+  function lerpP(a, b, k){ return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; }
+  function unit(a, b){ var dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
+  function angDiff(a, b){ var d = b - a; while(d > Math.PI) d -= 2 * Math.PI; while(d < -Math.PI) d += 2 * Math.PI; return d; }
+  function mkEntity(fn){ var xs = new Float32Array(NT), ys = new Float32Array(NT); for(var k = 0; k < NT; k++){ var q = fn(k * TS); xs[k] = q.x; ys[k] = q.y; } return { tx: xs, ty: ys }; }
+  function hermite(w){   // smooth curve through waypoints [{t,x,y}] (Catmull-Rom style tangents, non-uniform times)
+    var n = w.length, m = [], i;
+    for(i = 0; i < n; i++){ var a = w[Math.max(0, i - 1)], b = w[Math.min(n - 1, i + 1)], dt = (b.t - a.t) || 1; m.push({ x: (b.x - a.x) / dt, y: (b.y - a.y) / dt }); }
+    return function(t){
+      if(t <= w[0].t) return { x: w[0].x, y: w[0].y };
+      if(t >= w[n - 1].t) return { x: w[n - 1].x, y: w[n - 1].y };
+      var k = 0; while(k < n - 2 && t > w[k + 1].t) k++;
+      var h = w[k + 1].t - w[k].t, u = (t - w[k].t) / h, u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      return { x: h00 * w[k].x + h10 * h * m[k].x + h01 * w[k + 1].x + h11 * h * m[k + 1].x, y: h00 * w[k].y + h10 * h * m[k].y + h01 * w[k + 1].y + h11 * h * m[k + 1].y };
+    };
+  }
+  /* "How dangerous is the puck at this spot?" 0..1. My simplified stand-in for the high-danger area: close to the net, in front of it, not behind the goal line. Not an official or published model. */
+  function vnAt(p){
+    var dx = p.x - NET.x, dy = p.y - NET.y, d = Math.hypot(dx, dy) || 0.01, c = Math.max(0, dx / d);
+    var v = Math.exp(-d / 22) * (0.4 + 0.6 * c); if(p.x < 14) v *= 0.5; return Math.min(1, v / 0.7);
+  }
+  function posName(p){
+    var dy = Math.abs(p.y - NET.y);
+    if(p.x - NET.x < 14 && dy < 9) return "at the net front";
+    if(p.x < 33 && dy < 14) return "in the slot";
+    if(dy >= 20) return "along the wall";
+    if(p.x >= 33) return "high";
+    return "off the slot";
+  }
+  function Qof(defs, A, tArr){   // receiver quality = danger of his spot x how much room he has when the puck arrives
+    var sp = 99, d; for(d = 0; d < defs.length; d++){ var q = dist(pos(defs[d], tArr), A); if(q < sp) sp = q; }
+    return vnAt(A) * (0.4 + 0.6 * Math.min(1, sp / 8));
+  }
+  function passEvalFrom(src, mates, defs, mi, t){
+    var m = mates[mi], tf = dist(src, pos(m, t)) / CFG.PUCK_SPEED, k, s, d;
+    for(k = 0; k < 5; k++) tf = dist(src, pos(m, t + tf)) / CFG.PUCK_SPEED;
+    var A = pos(m, t + tf), ns = Math.max(6, Math.ceil(tf / 0.04));
+    for(s = 1; s <= ns; s++){
+      var ts = tf * s / ns, P = lerpP(src, A, s / ns);
+      for(d = 0; d < defs.length; d++){ if(dist(pos(defs[d], t + ts), P) < CFG.REACH) return { clear: false, tf: tf, A: A, byDef: d, at: ts, pt: P }; }
+    }
+    return { clear: true, tf: tf, A: A, byDef: -1, at: tf, pt: A };
+  }
+  function passEval(sc, mi, t){ return passEvalFrom(sc.C, sc.mates, sc.defs, mi, t); }
+  function staticCovered(sc, mi, t){
+    var mp = pos(sc.mates[mi], t);
+    for(var d = 0; d < sc.defs.length; d++){ if(distToSeg(pos(sc.defs[d], t), sc.C, mp) < CFG.REACH) return true; }
+    return false;
+  }
+  function clearStart(sc, mi, t){ var s = t; while(s - CFG.GRID >= 0 && passEval(sc, mi, s - CFG.GRID).clear) s -= CFG.GRID; return s; }
+
+  /* ---- attacker route templates: [x, sideways offset from the middle of the ice] points, leg speeds in ft/s. 'side' flips left/right. ---- */
+  var TPLS = {
+    slot:  { pts: [[45, 22], [38, 16], [27, -2], [19, -6]],  spd: [7, 14, 17] },     // starts wide and high, curls in, then cuts through the slot to the far side of the net
+    back:  { pts: [[41, 27], [43, 31], [31, 10], [17.5, -6]], spd: [6, 14, 18] },    // drifts out toward the wall to pull his man, then cuts to the back door
+    seam:  { pts: [[38, 27], [33, 10], [31, -10], [23, -23]], spd: [10, 16, 15] },   // slides across the whole seam to the weak side
+    front: { pts: [[21, 4], [20, 2], [19, -7], [17.5, -9]],  spd: [3, 9, 8] },       // screens in front of the net, then slips to the open side
+    cycle: { pts: [[47, 16], [43, 25], [36, 33], [31, 35]],  spd: [10, 12, 8] },     // peels off to the half wall as an outlet
+    high:  { pts: [[48, -16], [45, 0], [40, 12], [36, 20]],  spd: [8, 11, 9] }       // slides along the top from the far side
+  };
+  var DANGER_T = ["slot", "back", "seam", "front"], LOW_T = ["cycle", "high"];
+  function mkRoute(name, s, f){
+    var tp = TPLS[name], t = 0, i, w = [];
+    var pts = tp.pts.map(function(q){ return { x: q[0] + rand(-2, 2), y: NET.y + s * q[1] + rand(-2.5, 2.5) }; });
+    w.push({ t: 0, x: pts[0].x, y: pts[0].y });
+    for(i = 1; i < pts.length; i++){ var d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y), sp = tp.spd[i - 1] * rand(0.85, 1.15) / f; t += Math.max(0.25, d / sp); w.push({ t: t, x: pts[i].x, y: pts[i].y }); }
+    var last = pts[pts.length - 1], g = 0;
+    while(t < CFG.TEND + 0.8 && g++ < 60){
+      var nx = clamp(last.x + rand(-9, 9), 18, 46), ny = clamp(last.y + rand(-9, 9), 8, 77), d2 = Math.hypot(nx - last.x, ny - last.y);
+      if(d2 < 4 || Math.hypot(nx - GOALIE.x, ny - GOALIE.y) < 9) continue;
+      t += d2 / rand(6, 10); w.push({ t: t, x: nx, y: ny }); last = { x: nx, y: ny };
+    }
+    var e = mkEntity(hermite(w)); e.name = name; e.side = s; return e;
+  }
+  function yawToNet(p){ var dx = p.x - NET.x, dy = NET.y - p.y; if(dx < 6) return 0; return clamp(Math.atan2(dy, dx), -1.1, 1.1); }
+
+  /* ---- defender simulation ---- */
+  var FORM = {
+    3: [[22, -10], [22, 10], [34, 0]],
+    4: [[22, -11], [22, 11], [33, -17], [33, 17]],
+    5: [[22, -11], [22, 11], [33, -19], [33, 19], [41, 0]]
+  };
+  function mkDefs(C, nD, cfg, nM, ti, type){
+    var f = FORM[nD], sh = 0.35 * (C.y - NET.y), defs = [], i;
+    for(i = 0; i < nD; i++){
+      var p0 = { x: f[i][0] + rand(-2, 2), y: NET.y + f[i][1] + sh + rand(-2, 2) };
+      defs.push({ p0: p0, ax: p0.x, ay: p0.y, lag: rand(cfg.lag[0], cfg.lag[1]), vmax: rand(cfg.vdef[0], cfg.vdef[1]) * 1.25, role: "zone", a: -1, lt: -1 });
+    }
+    var free = defs.slice(), covered = (type === "closed" || type === "trap");
+    function take(pred){ var best = -1, bv = 1e9; free.forEach(function(d, k){ var v = pred(d); if(v < bv){ bv = v; best = k; } }); return best < 0 ? null : free.splice(best, 1)[0]; }
+    if(covered){   // the called teammate is shut down: one defender marks him and another shades the lane to him
+      var mk = take(function(d){ return Math.abs(d.p0.y - (NET.y + (ti % 2 ? 10 : -10))) + Math.random() * 3; }); mk.role = "mark"; mk.a = ti;
+      var ln = take(function(d){ return -d.p0.x + Math.random() * 3; }); ln.role = "lane"; ln.lt = ti;
+      if(type === "trap"){ ln.p0 = { x: ln.p0.x, y: ln.p0.y + (ln.p0.y > NET.y ? 7 : -7) }; ln.ax = ln.p0.x; ln.ay = ln.p0.y; ln.lag = Math.min(1.0, ln.lag + 0.25); }   // starts out of the lane, closes late
+    }
+    var others = shuffle(range(nM).filter(function(a){ return a !== ti; })), nMark = clamp(Math.round((nD - (covered ? 2 : 0)) * rand(0.5, 0.8)), 0, others.length);
+    for(i = 0; i < nMark && free.length > (covered ? 0 : 1); i++){
+      var a = others[i], d = take(function(dd){ return Math.abs(dd.p0.y - (NET.y + (a % 2 ? 10 : -10))) + Math.random() * 3; }); if(!d) break; d.role = "mark"; d.a = a;
+    }
+    if(!covered && nD >= 4 && free.length >= 1){ free.sort(function(a, b){ return b.p0.x - a.p0.x; }); free[0].role = "lane"; free[0].lt = others.length ? others[others.length - 1] : -1; }
+    return defs.map(function(d){ var e = mkEntity(function(){ return d.p0; }); for(var k in d) e[k] = d[k]; return e; });
+  }
+  function range(n){ var a = [], i; for(i = 0; i < n; i++) a.push(i); return a; }
+  function simDefs(defs, atk, ball, k0, ex, exPt){   // fills the position tables of every defender from step k0 on, reacting to the attackers in atk and the puck at ball
+    var st = defs.map(function(d){
+      var p = { x: d.tx[k0], y: d.ty[k0] }, v = k0 > 0 ? { x: (d.tx[k0] - d.tx[k0 - 1]) / TS, y: (d.ty[k0] - d.ty[k0 - 1]) / TS } : { x: 0, y: 0 };
+      return { p: p, v: v };
+    });
+    for(var k = k0; k < NT; k++){
+      var t = k * TS;
+      for(var i = 0; i < defs.length; i++){
+        var d = defs[i], s = st[i], p = s.p, v = s.v, des, a, g;
+        d.tx[k] = p.x; d.ty[k] = p.y;
+        var per = atk.map(function(m){ var tl = Math.max(0.1, t - d.lag), q0 = pos(m, tl), q1 = pos(m, tl - 0.1); return { x: q0.x + (q0.x - q1.x) * 10 * d.lag * CFG.DEF_PRED, y: q0.y + (q0.y - q1.y) * 10 * d.lag * CFG.DEF_PRED }; });   // sees the attacker a moment late, but extrapolates his velocity
+        function markPt(q){ var u = unit(q, NET), w = unit(q, ball); return { x: q.x + u.x * 2.0 + w.x * 2.4, y: q.y + u.y * 2.0 + w.y * 2.4 }; }
+        if(d.role === "mark" && d.a < per.length){ des = (d.a === ex && exPt) ? { x: exPt.x, y: exPt.y } : markPt(per[d.a]); }
+        else if(d.role === "lane"){
+          var bi = 0, bv = -1; if(d.lt >= 0 && d.lt < per.length) bi = d.lt; else for(g = 0; g < per.length; g++){ var vv = vnAt(per[g]); if(vv > bv){ bv = vv; bi = g; } }
+          des = { x: ball.x + (per[bi].x - ball.x) * 0.45, y: ball.y + (per[bi].y - ball.y) * 0.45 };
+        } else {
+          var anc = { x: d.ax, y: d.ay + 0.12 * (ball.y - NET.y) }, nb = -1, nd = 10;
+          for(g = 0; g < per.length; g++){ var q = dist(per[g], anc); if(q < nd){ nd = q; nb = g; } }
+          des = nb >= 0 ? markPt(per[nb]) : anc;
+        }
+        des.x = Math.max(17.5, des.x);
+        var bd = dist(des, ball); if(bd < 10 && bd > 0.01){ des.x = ball.x + (des.x - ball.x) * 10 / bd; des.y = ball.y + (des.y - ball.y) * 10 / bd; }   // nobody crowds the puck carrier's eyes
+        var dx = des.x - p.x, dy = des.y - p.y, dd = Math.hypot(dx, dy), sp = Math.min(d.vmax, dd / 0.3);
+        var tvx = dd > 0.01 ? dx / dd * sp : 0, tvy = dd > 0.01 ? dy / dd * sp : 0;
+        for(g = 0; g < defs.length; g++){ if(g === i) continue; var qx = p.x - st[g].p.x, qy = p.y - st[g].p.y, ql = Math.hypot(qx, qy); if(ql < 3.4 && ql > 0.01){ tvx += qx / ql * (3.4 - ql) * 7; tvy += qy / ql * (3.4 - ql) * 7; } }
+        for(g = 0; g < atk.length; g++){ var ap = pos(atk[g], t), rx = p.x - ap.x, ry = p.y - ap.y, rl = Math.hypot(rx, ry); if(rl < 3.0 && rl > 0.01){ tvx += rx / rl * (3.0 - rl) * 12; tvy += ry / rl * (3.0 - rl) * 12; } }
+        var ax = tvx - v.x, ay = tvy - v.y, am = Math.hypot(ax, ay), lim = CFG.DEF_ACC * TS;
+        if(am > lim){ ax *= lim / am; ay *= lim / am; }
+        v.x += ax; v.y += ay; p.x += v.x * TS; p.y += v.y * TS;
+      }
+    }
+  }
+
+  /* ================= play generation ================= */
+  function nMatesFor(cfg){ return MODE === "open" ? Math.max(3, cfg.mates) : cfg.mates; }
+  function inZone(p){ return p.x >= ZONE.x0 && p.x <= ZONE.x1 && p.y >= ZONE.y0 && p.y <= ZONE.y1; }
+  function runsOf(flags, ts){ var runs = [], s0 = -1, k; for(k = 0; k <= flags.length; k++){ if(k < flags.length && flags[k]){ if(s0 < 0) s0 = k; } else if(s0 >= 0){ runs.push({ t1: ts[s0], t2: ts[k - 1], w: (k - s0) * CFG.GRID }); s0 = -1; } } return runs; }
+  function pickTemplates(nM){
+    var dg = shuffle(DANGER_T.slice()), lo = shuffle(LOW_T.slice()), names;
+    if(nM === 3) names = [dg[0], dg[1], lo[0]]; else names = [dg[0], dg[1], Math.random() < 0.5 ? dg[2] : lo[0], lo[0] === undefined ? dg[3] : (Math.random() < 0.5 ? lo[1] : dg[3])];
+    names = names.slice(0, nM); var seen = {}; names = names.filter(function(n){ if(seen[n]) return false; seen[n] = 1; return true; });
+    while(names.length < nM){ var c = shuffle(DANGER_T.concat(LOW_T))[0]; if(names.indexOf(c) < 0) names.push(c); }
+    return shuffle(names);
+  }
+  function tryPlay(type, lv){
+    var cfg = CFG.LEVELS[lv - 1], C = { x: rand(62, 70), y: rand(28, 57) }, T = rand(CFG.PLAY_MIN, CFG.PLAY_MAX), nM = nMatesFor(cfg), t, k, i, j;
+    C.yaw = yawToNet(C);
+    var names = pickTemplates(nM), sideA = Math.random() < 0.5 ? -1 : 1, mates = names.map(function(n, i2){ return mkRoute(n, i2 % 2 ? -sideA : sideA, cfg.speedF * (1 + (Math.random() - 0.5) * 0.1)); });
+    for(t = 0; t <= T + 0.35 + 1e-6; t += 0.2){
+      var PM = mates.map(function(e){ return pos(e, t); });
+      for(i = 0; i < PM.length; i++){
+        if(!inZone(PM[i]) || !fpInView(PM[i], C, 8) || dist(PM[i], GOALIE) < 4.5) return null;
+        for(j = i + 1; j < PM.length; j++){ if(dist(PM[i], PM[j]) < CFG.SEPARATION) return null; }
+      }
+    }
+    // start spread: the teammates begin in three vertical zones of the screen (left / middle / right), all three used, never more than two in one
+    var zc = [0, 0, 0], zth = FP.fovHalf / 3;
+    mates.forEach(function(e){ var q = pos(e, 0), cy = Math.cos(C.yaw), sy = Math.sin(C.yaw), dx = C.x - q.x, dy = q.y - C.y, zz = dx * cy + dy * sy, lat = -dx * sy + dy * cy, r = lat / zz; zc[r > zth ? 0 : (r < -zth ? 2 : 1)]++; });
+    if(zc[0] < 1 || zc[1] < 1 || zc[2] < 1 || zc[0] > 2 || zc[1] > 2 || zc[2] > 2) return null;
+    var dIdx = []; names.forEach(function(n, q){ if(DANGER_T.indexOf(n) >= 0) dIdx.push(q); });
+    var ti = dIdx[ri(0, dIdx.length - 1)], defs = mkDefs(C, cfg.defs, cfg, nM, ti, type); simDefs(defs, mates, C, 0);
+    // everybody must stay in view and on the ice during the first pass window, and keep apart
+    var all = mates.concat(defs), strictEnd = T + 0.35;
+    for(t = 0; t <= strictEnd + 1e-6; t += 0.2){
+      var P = all.map(function(e){ return pos(e, t); });
+      for(i = 0; i < P.length; i++){
+        if(!inZone(P[i]) || !fpInView(P[i], C, i < nM ? 8 : 5)) return null;
+        if(dist(P[i], GOALIE) < 3.5) return null;
+        for(j = i + 1; j < P.length; j++){ if(dist(P[i], P[j]) < ((i < nM) !== (j < nM) ? 0.9 : CFG.SEPARATION)) return null; }
+      }
+    }
+    for(t = strictEnd; t <= CFG.TEND - 0.5; t += 0.3){ for(i = 0; i < all.length; i++){ var Q = pos(all[i], t); if(Q.x < 8 || Q.x > 98 || Q.y < 2 || Q.y > 83) return null; } }
+    var sc = { type: type, level: lv, C: C, T: T, mates: mates, defs: defs, names: names };
+    var ts = []; for(t = CFG.MIN_PRESS; t <= T + 1e-6; t += CFG.GRID) ts.push(t);
+    var flags = mates.map(function(m, mi){ return ts.map(function(tt){ return passEval(sc, mi, tt).clear; }); });
+    var runs = flags.map(function(f){ return runsOf(f, ts); });
+    var ord = fpOrder(C, mates.map(function(m){ return pos(m, 0); })); sc.num = []; ord.forEach(function(mi, r){ sc.num[mi] = r + 1; });
+    var rr = runs[ti], anyClear = flags[ti].some(function(x){ return x; }), run = null;
+    if(type === "open"){
+      rr = rr.filter(function(r){ return r.t1 >= 0.7; });
+      if(MODE === "hold"){ if(runs[ti].length !== 1 || !rr.length) return null; }
+      var okR = rr.filter(function(r){ return r.w >= cfg.win && r.w <= cfg.win + 0.5; }); if(!okR.length) return null; run = okR[0];
+      if(MODE === "open" && Math.random() < cfg.pTempt){   // a tempting but worse option must be open at the same time as a clearly better one
+        var found = false;
+        for(k = 0; k < ts.length && !found; k += 2){
+          var qs = []; mates.forEach(function(m2, mi){ if(flags[mi][k]){ var ev = passEval(sc, mi, ts[k]); qs.push(Qof(defs, ev.A, ts[k] + ev.tf)); } });
+          if(qs.length >= 2){ var mx = Math.max.apply(null, qs), mn = Math.min.apply(null, qs); if(mn / mx < 0.7) found = true; }
+        }
+        if(!found) return null; sc.tempt = true;
+      }
+    } else {
+      if(anyClear) return null;
+      var looksOpen = false; for(k = 0; k < ts.length && ts[k] <= 2.2; k++){ if(!staticCovered(sc, ti, ts[k])) looksOpen = true; }
+      if(type === "trap" && !looksOpen) return null;
+      if(type === "closed" && looksOpen) return null;
+    }
+    sc.target = ti; sc.run = run; sc.runs = runs; sc.flags = flags; sc.ts = ts;
+    return sc;
+  }
+  function makePlay(type, lv){
+    for(var L = lv; L >= 1; L--){ for(var n = 0; n < 8000; n++){ var s = tryPlay(type, L); if(s){ s.requested = lv; s.level = L; return s; } } }
+    return null;
+  }
+  function buildTypes(level, n){
+    var c = CFG.LEVELS[level - 1], types = [], i;
+    if(MODE === "open"){ for(i = 0; i < n; i++) types.push("open"); return types; }
+    var nGo = Math.round(n * c.pGo), nNo = n - nGo, nTrap = Math.round(nNo * c.pTrap);
+    for(i = 0; i < nGo; i++) types.push("open");
+    for(i = 0; i < nNo - nTrap; i++) types.push("closed");
+    for(i = 0; i < nTrap; i++) types.push("trap");
+    var ok = false, tries = 0;
+    while(!ok && tries++ < 800){
+      shuffle(types); ok = true;
+      for(i = 0; i < 2 && i < n; i++){ if(types[i] !== "open") ok = false; }
+      var run = 0;
+      for(i = 0; i < n && ok; i++){ if(types[i] === "open") run = 0; else { run++; if(run > 2) ok = false; } }
+    }
+    return types;
+  }
+
+  /* ================= state ================= */
+  var HOME = [{ x: 12, y: 38.5 }, { x: 12, y: 46.5 }, { x: 36, y: 62 }, { x: 36, y: 23 }];   // rough high-danger area, drawn at the lane-line levels
+  var G = { phase: "idle", level: 1, consec: 0, round: 0, rounds: 6, trials: 24, types: [], list: [], tr: null, stat: null, results: [], second: false, shot: false, code: "mix", seq: 1, map: "exact", cues: [], shotN: 0, cueStart: 0 };
+  function lv(){ return CFG.LEVELS[G.level - 1]; }
+  /* ---- third layer: remember a code at the start of the round, shoot at the matching goal corner after the second pass ---- */
+  var SHOT_PTS = 2, CUE_SHOW = 1.6, CUE_GAP = 0.5;
+  var KEY = {   // the same row across the four lists stands for the same thing (used by the "representative" setting)
+    colour: [["Red", "#e0453a"], ["Blue", "#2f6fe0"], ["Green", "#2fae66"], ["Yellow", "#f3c22d"]],
+    number: ["1", "2", "3", "4"],
+    letter: ["A", "B", "C", "D"],
+    shape: ["circle", "square", "triangle", "diamond"]
+  };
+  function shotSec(){ return G.shotSec || 5; }
+  function mapForLevel(l){ return l <= 2 ? "exact" : (l <= 5 ? "rep" : "mixed"); }
+  var KINDS = ["colour", "number", "letter", "shape"];
+  function pickKind(){ return G.code === "mix" ? KINDS[Math.floor(Math.random() * 4)] : G.code; }
+  function otherKind(k){ var o = KINDS.filter(function(x){ return x !== k; }); return o[Math.floor(Math.random() * o.length)]; }
+  function symName(s){ return s.k === "colour" ? KEY.colour[s.v][0].toLowerCase() : (s.k === "shape" ? KEY.shape[s.v] : KEY[s.k][s.v]); }
+  function makeCues(){
+    var a = [], used = {}, i;
+    for(i = 0; i < G.seq; i++){ var k = pickKind(), v, g = 0; do{ v = Math.floor(Math.random() * 4); }while(used[k + v] && g++ < 30); used[k + v] = 1; a.push({ k: k, v: v }); }
+    return a;
+  }
+  function drawSym(s, cx, cy, sz, tile){
+    var h = sz / 2;
+    if(s.k === "colour"){ ctx.fillStyle = KEY.colour[s.v][1]; ctx.beginPath(); ctx.arc(cx, cy, h, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3; ctx.stroke(); return; }
+    if(tile !== false){ ctx.fillStyle = "#0f1420"; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(cx - h, cy - h, sz, sz, sz * 0.16); else ctx.rect(cx - h, cy - h, sz, sz); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+    if(s.k === "number" || s.k === "letter"){ ctx.font = "800 " + Math.round(sz * 0.62) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(KEY[s.k][s.v], cx, cy + sz * 0.03); return; }
+    var n = KEY.shape[s.v], r = sz * 0.30; ctx.beginPath();
+    if(n === "circle") ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    else if(n === "square") ctx.rect(cx - r, cy - r, 2 * r, 2 * r);
+    else if(n === "triangle"){ ctx.moveTo(cx, cy - r * 1.1); ctx.lineTo(cx + r * 1.1, cy + r * 0.9); ctx.lineTo(cx - r * 1.1, cy + r * 0.9); ctx.closePath(); }
+    else if(n === "diamond"){ ctx.moveTo(cx, cy - r * 1.2); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r * 1.2); ctx.lineTo(cx - r, cy); ctx.closePath(); }
+    else if(n === "star"){ for(var q = 0; q < 10; q++){ var ang = -Math.PI / 2 + q * Math.PI / 5, rr = q % 2 ? r * 0.45 : r * 1.15; ctx.lineTo(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr); } ctx.closePath(); }
+    else { var w = r * 0.38; ctx.moveTo(cx - w, cy - r); ctx.lineTo(cx + w, cy - r); ctx.lineTo(cx + w, cy - w); ctx.lineTo(cx + r, cy - w); ctx.lineTo(cx + r, cy + w); ctx.lineTo(cx + w, cy + w); ctx.lineTo(cx + w, cy + r); ctx.lineTo(cx - w, cy + r); ctx.lineTo(cx - w, cy + w); ctx.lineTo(cx - r, cy + w); ctx.lineTo(cx - r, cy - w); ctx.lineTo(cx - w, cy - w); ctx.closePath(); }
+    ctx.fill();
+  }
+  function drawKeyChart(){
+    var rows = 4, cw = Math.min(110, W / 6), ch = 54, x0 = W / 2 - cw * 2.0, y0 = H * 0.2;
+    ctx.fillStyle = "rgba(15,18,24,.9)"; ctx.fillRect(x0 - cw * 0.9, y0 - 54, cw * 4.2, ch * rows + 80);
+    ctx.fillStyle = "#e8edf5"; ctx.font = "700 17px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("Code key: each row stands for the same thing", W / 2, y0 - 30);
+    for(var r = 0; r < rows; r++){ KINDS.forEach(function(k, c){ drawSym({ k: k, v: r }, x0 + c * cw, y0 + 20 + r * ch, 38); }); }
+  }
+  function drawCue(){
+    var now = performance.now(), el = (now - G.cueStart) / 1000, per = CUE_SHOW + CUE_GAP, i = Math.floor(el / per), within = el - i * per;
+    fpBackdrop({ x: 62, y: 42.5, yaw: 0.3 }); fpOwnStick();
+    ctx.fillStyle = "rgba(10,14,22,.78)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#e8edf5"; ctx.font = "700 20px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(G.cues.length > 1 ? "Remember the order: " + Math.min(G.cues.length, i + 1) + " of " + G.cues.length : "Remember this", W / 2, H * 0.18);
+    if(i < G.cues.length && within < CUE_SHOW) drawSym(G.cues[i], W / 2, H * 0.48, Math.min(W, H) * 0.34);
+  }
+  function startShot(tr, T, now){
+    var n = ++G.shotN, ci = (n - 1) % G.cues.length, cue = G.cues[ci], corners = [], correct = 0, g;
+    if(G.map === "mixed"){
+      // every corner a different kind of symbol, each value used once; the matching corner is never the same kind as the cue
+      var kinds, vals, pos;
+      do{ kinds = shuffle(KINDS.slice()); vals = shuffle([0, 1, 2, 3]); pos = vals.indexOf(cue.v); }while(kinds[pos] === cue.k);
+      corners = kinds.map(function(k, i){ return { k: k, v: vals[i] }; }); correct = pos;
+    } else {
+      var kind = G.map === "rep" ? otherKind(cue.k) : cue.k, vv = [cue.v];
+      g = 0; while(vv.length < 4 && g++ < 100){ var v = Math.floor(Math.random() * 4); if(vv.indexOf(v) < 0) vv.push(v); }
+      shuffle(vv); corners = vv.map(function(v){ return { k: kind, v: v }; }); correct = vv.indexOf(cue.v);
+    }
+    tr.shot = { n: n, ci: ci, corners: corners, correct: correct, t0: now };
+    T.shot = { n: n, ci: ci, ok: false, pts: 0, rt: null, ans: -2 };
+    tr.stage = "shot"; setHud();
+  }
+  function answerShot(pos){
+    var tr = G.tr; if(!tr || tr.stage !== "shot") return;
+    var T = G.list[tr.i], now = performance.now(), ok = pos === tr.shot.correct;
+    T.shot.ok = ok; T.shot.ans = pos; T.shot.pts = ok ? SHOT_PTS : 0; T.shot.rt = pos >= 0 ? now - tr.shot.t0 : null;
+    tr.stage = "shotfb"; tr.shotFb = now; setHud();
+  }
+  var shotBoxes = [];
+  function shotGeom(){ var gw = Math.min(W * 0.62, H * 1.2), gh = gw * 0.52, gx = W / 2 - gw / 2, gy = H * 0.2; return { gx: gx, gy: gy, gw: gw, gh: gh, tile: Math.max(46, Math.min(78, gw * 0.14)) }; }
+  function drawShot(tr, T){
+    var G0 = shotGeom(), sh = tr.shot, now = performance.now(), fb = tr.stage === "shotfb";
+    ctx.fillStyle = "rgba(10,14,22,.62)"; ctx.fillRect(0, 0, W, H);
+    // goal: posts, crossbar, net
+    ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.fillRect(G0.gx, G0.gy, G0.gw, G0.gh);
+    ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 1; for(var x = 0; x <= G0.gw; x += 22){ ctx.beginPath(); ctx.moveTo(G0.gx + x, G0.gy); ctx.lineTo(G0.gx + x, G0.gy + G0.gh); ctx.stroke(); } for(var y = 0; y <= G0.gh; y += 22){ ctx.beginPath(); ctx.moveTo(G0.gx, G0.gy + y); ctx.lineTo(G0.gx + G0.gw, G0.gy + y); ctx.stroke(); }
+    ctx.strokeStyle = "#d33a3a"; ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(G0.gx, G0.gy + G0.gh); ctx.lineTo(G0.gx, G0.gy); ctx.lineTo(G0.gx + G0.gw, G0.gy); ctx.lineTo(G0.gx + G0.gw, G0.gy + G0.gh); ctx.stroke();
+    // goalie
+    var gcx = W / 2, gby = G0.gy + G0.gh, gs = G0.gh / 6.2;
+    ctx.fillStyle = "#18202e"; ctx.fillRect(gcx - gs * 0.9, gby - gs * 2.4, gs * 0.7, gs * 2.4); ctx.fillRect(gcx + gs * 0.2, gby - gs * 2.4, gs * 0.7, gs * 2.4);
+    ctx.fillStyle = "#c9791a"; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(gcx - gs * 1.5, gby - gs * 5.2, gs * 3, gs * 3, gs * 0.5); else ctx.rect(gcx - gs * 1.5, gby - gs * 5.2, gs * 3, gs * 3); ctx.fill();
+    ctx.fillStyle = "#6b3e08"; ctx.beginPath(); ctx.arc(gcx, gby - gs * 5.7, gs * 0.75, 0, Math.PI * 2); ctx.fill();
+    // corner symbols: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+    var tl = G0.tile, pad = tl * 0.75, pts = [[G0.gx + pad, G0.gy + pad], [G0.gx + G0.gw - pad, G0.gy + pad], [G0.gx + pad, G0.gy + G0.gh - pad], [G0.gx + G0.gw - pad, G0.gy + G0.gh - pad]];
+    shotBoxes = [];
+    sh.corners.forEach(function(s, i){
+      var p = pts[i]; drawSym(s, p[0], p[1], tl);
+      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = "700 13px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(i + 1), p[0], p[1] + tl * 0.72);
+      if(fb){ if(i === sh.correct){ ctx.strokeStyle = "#3ddc84"; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p[0], p[1], tl * 0.75, 0, Math.PI * 2); ctx.stroke(); } else if(i === T.shot.ans){ ctx.strokeStyle = "#e8604c"; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p[0], p[1], tl * 0.75, 0, Math.PI * 2); ctx.stroke(); } }
+      shotBoxes.push({ i: i, x0: p[0] - tl * 0.8, x1: p[0] + tl * 0.8, y0: p[1] - tl * 0.8, y1: p[1] + tl * 0.8 });
+    });
+    ctx.fillStyle = "#e8edf5"; ctx.font = "700 20px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(fb ? (T.shot.ok ? "Goal! Right corner.  +" + T.shot.pts : (T.shot.ans === -1 || T.shot.ans === -2 ? "Too slow" : "Wrong corner")) : "Shot " + sh.n + ": shoot at the corner that matches your code" + (G.cues.length > 1 ? " (symbol " + (sh.ci + 1) + " of " + G.cues.length + ")" : ""), W / 2, H * 0.1);
+    if(fb){ ctx.font = "600 15px system-ui, sans-serif"; var cue = G.cues[sh.ci]; ctx.fillText("You needed: " + symName(cue) + (G.map !== "exact" ? " → " + symName(sh.corners[sh.correct]) : ""), W / 2, G0.gy + G0.gh + 34); }
+    else { var fr = clamp(1 - (now - sh.t0) / 1000 / shotSec(), 0, 1); ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(W * 0.3, H - 10, W * 0.4, 4); ctx.fillStyle = "#f3b62d"; ctx.fillRect(W * 0.3, H - 10, W * 0.4 * fr, 4); ctx.fillStyle = "#e8edf5"; ctx.font = "600 14px system-ui, sans-serif"; ctx.fillText("Click a corner or press 1 to 4 (1 top-left, 2 top-right, 3 bottom-left, 4 bottom-right)", W / 2, G0.gy + G0.gh + 30); }
+  }
+  function ruleText(){
+    var c = lv();
+    var base = MODE === "open" ? "press the number of the teammate who will be open when the puck gets there" : "pass to the ringed teammate only when the pass will get through";
+    return base + (c.cue === "lane" ? " · green line = would get through now" : " · no lane help") + (G.second ? " · second pass on" : "") + (G.shot ? " · shot layer: " + G.seq + (G.seq > 1 ? " symbols" : " symbol") + (G.map !== "exact" ? (G.map === "mixed" ? ", mixed code" : ", coded") : "") : "");
+  }
+  function ptsRound(){ var s = 0; G.list.forEach(function(T){ s += (T.pts || 0) + ((T.p2 && T.p2.pts) || 0) + ((T.shot && T.shot.pts) || 0); }); return s; }
+  function ptsAll(){ var s = 0; G.results.forEach(function(r){ s += r.points; }); return s + ((G.phase === "run" || G.phase === "feedback") ? ptsRound() : 0); }
+  function setHud(){
+    var idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = idle ? "–" : G.round + " / " + G.rounds;
+    $("hLevel").innerHTML = idle ? "–" : G.level + " <small>· " + G.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hTrial").textContent = (G.phase === "run" && G.tr) ? (G.tr.i + 1) + " / " + G.types.length : "–";
+    $("hPts").textContent = idle ? "–" : ptsAll();
+    $("hRule").textContent = idle ? "–" : ruleText();
+  }
+  var msgAction = null, msgShownAt = 0;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; msgAction = null; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var b = $("msgBtn"); msgShownAt = performance.now();
+    if(btnText){ b.hidden = false; b.textContent = btnText; msgAction = action; } else { b.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(msgAction && performance.now() - msgShownAt > 600) msgAction(); });
+
+  /* ================= flow ================= */
+  function startGame(){
+    G.level = parseInt($("optLevel").value, 10); G.consec = 0; G.round = 0;
+    G.rounds = parseInt($("optRounds").value, 10); G.trials = parseInt($("optTrials").value, 10); G.second = $("optSecond").value === "1";
+    G.shot = $("optShot").value === "1"; G.code = $("optCode").value; G.seqSel = $("optSeq").value; G.seq = G.seqSel === "auto" ? 1 : parseInt(G.seqSel, 10); G.mapSel = $("optMap").value; G.map = G.mapSel === "auto" ? "exact" : G.mapSel; G.shotSec = parseFloat($("optShotSec").value); if(G.shot) G.second = true;
+    G.results = []; $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    if(G.round >= G.rounds){ showSummary(); return; }
+    G.round++; G.phase = "intro"; G.tr = null; G.list = []; G.shotN = 0; G.cues = [];
+    if(G.shot && G.seqSel === "auto") G.seq = Math.min(4, Math.ceil(G.level / 2));
+    if(G.shot && G.mapSel === "auto") G.map = mapForLevel(G.level);
+    var c = lv(), msg = "Round " + G.round + ". Everybody keeps skating and the attackers run set plays. ";
+    if(MODE === "open") msg += "Press the number (or click the player) you can pass to. Lead the pass, and look for the player in the most dangerous spot who has room.";
+    else msg += "Pass (SPACE or click) to the ringed teammate at the moment the pass will get through. Lead it. If the lane never opens, hold.";
+    msg += "\nPoints: 1 for a completed pass, +1 or +2 more when your receiver is in a dangerous spot with room, close to the best option you had. A correct hold earns 1.";
+    if(G.second) msg += "\nSecond pass is on: after a completed pass the view jumps to the receiver. Press a number (or click) to pass again.";
+    if(G.shot){
+      msg += "\nShot layer: before the plays start you will see " + (G.seq === 1 ? "one symbol" : G.seq + " symbols, one after the other") + ". Remember " + (G.seq === 1 ? "it" : "them in order") + ". Every time a second pass is completed, the goal appears with a symbol in each corner: shoot at the corner that matches " + (G.seq === 1 ? "your symbol" : "the next symbol in your list (the first completed second pass uses the first symbol, then the second, and so on, starting again after the last)") + "." + (G.map === "rep" ? " The corners use a different kind of symbol, so you must translate with the code key shown above." : (G.map === "mixed" ? " Each corner shows a different kind of symbol (a colour, a number, a letter and a shape), and the right one is the corner that stands for your symbol under the code key shown above, never the same kind of symbol." : "")) + " A correct shot earns " + SHOT_PTS + " points.";
+    }
+    if(c.cue === "lane") msg += "\nThe line from your stick turns green when a pass released right now would get through. The gold shape is the high-danger area.";
+    setMsg(msg, "", "Start round", beginRound); setHud();
+  }
+  function newTrial(i){
+    var T = G.list[i]; if(!T.sc) T.sc = makePlay(T.type, G.level);
+    T.outcome = null; T.rt = null; T.pts = 0; T.tag = null; T.better = null; T.p2 = null;
+    G.tr = { i: i, stage: "play", t0: performance.now(), fbStart: 0, flyStart: 0, endT: 0, endPt: null, camMode: 1, st2: null, tA: 0 };
+  }
+  function beginRound(){
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    G.types = buildTypes(G.level, G.trials); G.list = []; G.phase = "build"; var i = 0;
+    (function step(){
+      if(G.phase !== "build") return;
+      if(i >= G.types.length){ G.stat = { early: 0 }; setMsg(null); if(G.shot){ G.cues = makeCues(); G.cueStart = performance.now(); G.phase = "cue"; setHud(); } else { G.phase = "run"; newTrial(0); setHud(); } return; }
+      setMsg("Building the plays… " + (i + 1) + " / " + G.types.length, "", null);
+      G.list.push({ type: G.types[i], sc: makePlay(G.types[i], G.level), outcome: null, rt: null, pts: 0 }); i++;
+      setTimeout(step, 0);
+    })();
+  }
+  function simT(tr){ return Math.min((performance.now() - tr.t0) / 1000, CFG.TEND - 0.3); }
+
+  var FB = {
+    hit: ["Complete!", "#3ddc84"], led: ["Complete! You led it into the lane.", "#3ddc84"],
+    intercept: ["Intercepted! A defender got to the puck.", "#e8604c"], omission: ["No pass. The lane opened but you were too late.", "#e8604c"],
+    withheld: ["Good hold. That lane never opened.", "#3ddc84"]
+  };
+  var TAGS = { best: "Best option of the play: dangerous spot with room", good: "Good option, close to the best of the play", complete: "Safe pass, but a better spot was available" };
+
+  /* ---- points: how good is the receiver's spot (danger x room) compared with the best option you had at that moment ---- */
+  function bestOver(src, mates, defs, idxs, t0, t1){   // the best receiver spot that appears at any moment of the window (danger x room), and when
+    var best = { q: 0, mi: -1, t: 0, A: null }, t, k;
+    for(t = t0; t <= t1 + 1e-6; t += 0.05){
+      for(k = 0; k < idxs.length; k++){ var e = passEvalFrom(src, mates, defs, idxs[k], t); if(e.clear){ var q = Qof(defs, e.A, t + e.tf); if(q > best.q) best = { q: q, mi: idxs[k], t: t, A: e.A }; } }
+    }
+    return best;
+  }
+  function award(q, best, A){
+    var vn = vnAt(A), ratio = q / best, bonus = 0, tag = "complete";
+    if(vn >= CFG.MIN_DANGER){ if(ratio >= CFG.BEST_RATIO){ bonus = 2; tag = "best"; } else if(ratio >= CFG.GOOD_RATIO){ bonus = 1; tag = "good"; } }
+    return { pts: 1 + bonus, tag: tag, ratio: ratio, vn: vn };
+  }
+  function scoreFirst(sc, T, mi, t, ev){
+    var q = Qof(sc.defs, ev.A, t + ev.tf), best = q, bestMi = mi, bA = null, bT = t;
+    if(MODE === "open"){
+      var b = bestOver(sc.C, sc.mates, sc.defs, sc.mates.map(function(_, j){ return j; }), CFG.MIN_PRESS, sc.T);
+      if(b.q > best){ best = b.q; bestMi = b.mi; bA = b.A; bT = b.t; }
+    } else if(sc.run){ for(var tt = sc.run.t1; tt <= sc.run.t2 + 1e-6; tt += 0.05){ var e2 = passEval(sc, mi, tt); if(e2.clear){ var q2 = Qof(sc.defs, e2.A, tt + e2.tf); if(q2 > best) best = q2; } } }
+    var a = award(q, best, ev.A); T.pts = a.pts; T.tag = a.tag; T.ratio = a.ratio;
+    if(MODE === "open" && bestMi !== mi && a.tag !== "best" && bA){ T.better = { mi: bestMi, num: sc.num[bestMi], where: posName(bA), later: bT > t + 0.3 }; }
+  }
+
+  function doPass(mi){
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, T = G.list[tr.i], sc = T.sc; if(tr.stage !== "play" || !sc) return;
+    var t = (performance.now() - tr.t0) / 1000;
+    if(t < CFG.MIN_PRESS){ G.stat.early++; return; }
+    if(t > sc.T) return;
+    var ev = passEval(sc, mi, t);
+    T.release = t; T.mi = mi; T.ev = ev;
+    T.staticBlocked = staticCovered(sc, mi, t);
+    T.outcome = ev.clear ? "hit" : "intercept";
+    if(ev.clear){ T.led = T.staticBlocked; T.rt = (t - clearStart(sc, mi, t)) * 1000; scoreFirst(sc, T, mi, t, ev); }
+    tr.stage = "fly"; tr.flyStart = performance.now(); tr.endT = ev.clear ? ev.tf : ev.at; tr.endPt = ev.clear ? ev.A : ev.pt; setHud();
+  }
+
+  /* ---- second pass: the view jumps to the receiver, who looks for the next pass ---- */
+  function prepStage2(sc, tr, T){
+    var mi = T.mi, tA = simT(tr), R = pos(sc.mates[mi], tA), tB = tA + CFG.MOVE_SEC, C0 = sc.C, tRel = T.release;
+    var cE = mkEntity(function(t){ if(t <= tRel) return { x: C0.x, y: C0.y }; var u = unit(C0, NET), d = Math.min(10 * (t - tRel), 24); return { x: C0.x + u.x * d, y: C0.y + u.y * d }; });
+    var rE = mkEntity(function(){ return R; });
+    var atk = sc.mates.map(function(m, i){ return i === mi ? rE : m; }).concat([cE]);
+    var exPt = { x: R.x + unit(R, NET).x * 7, y: R.y + unit(R, NET).y * 7 };
+    simDefs(sc.defs, atk, R, Math.ceil(tA / TS), mi, exPt);
+    var yn = yawToNet(R), tt = tB + 0.6, bestYaw = yn, bestS = -1e9, a, j;
+    for(a = -Math.PI; a <= Math.PI + 1e-6; a += Math.PI / 24){
+      var cam = { x: R.x, y: R.y, yaw: a }, cnt = 0;
+      for(j = 0; j < atk.length; j++){ if(j !== mi && fpInView(pos(atk[j], tt), cam, 7)) cnt++; }
+      var s = cnt - 0.5 * Math.abs(angDiff(a, yn)) / Math.PI; if(s > bestS){ bestS = s; bestYaw = a; }
+    }
+    var cam2 = { x: R.x, y: R.y, yaw: bestYaw }, vis = [];
+    for(j = 0; j < atk.length; j++){ if(j !== mi && (fpInView(pos(atk[j], tB + 0.1), cam2, 7) || fpInView(pos(atk[j], tB + 0.9), cam2, 7) || fpInView(pos(atk[j], tB + 1.6), cam2, 7))) vis.push(j); }
+    if(!vis.length) return null;
+    var ord = fpOrder(cam2, vis.map(function(q){ return pos(atk[q], tB + 0.6); })), num = [];
+    ord.forEach(function(k, r){ num[vis[k]] = r + 1; });
+    return { mates: atk, ex: mi, R: R, cam: cam2, num: num, tB: tB, tEnd: tB + CFG.T2 };
+  }
+  function landed(tr, T, sc, now){
+    if(T.outcome === "hit" && G.second){
+      var st2 = prepStage2(sc, tr, T);
+      if(st2){ tr.st2 = st2; tr.tA = simT(tr); tr.stage = "move"; return; }
+      T.p2 = { outcome: "skipped", pts: 0 };
+    }
+    tr.stage = "fb"; tr.fbStart = now;
+  }
+  function doPass2(j){
+    var tr = G.tr, T = G.list[tr.i], sc = T.sc, st = tr.st2; if(!st || tr.stage !== "play2") return;
+    var t = simT(tr); if(t < st.tB + 0.25 || t > st.tEnd) return;
+    var ev = passEvalFrom(st.R, st.mates, sc.defs, j, t), p2 = { mi: j, ev: ev, outcome: ev.clear ? "hit" : "intercept", pts: 0 };
+    if(ev.clear){
+      var idxs = []; st.mates.forEach(function(_, q){ if(q !== st.ex && st.num[q]) idxs.push(q); });
+      var q0 = Qof(sc.defs, ev.A, t + ev.tf), b = bestOver(st.R, st.mates, sc.defs, idxs, st.tB + CFG.MIN_PRESS, st.tEnd), best = Math.max(q0, b.q), a = award(q0, best, ev.A); p2.pts = a.pts; p2.tag = a.tag;
+      if(b.q > q0 && b.mi !== j && a.tag !== "best"){ p2.better = { mi: b.mi, num: st.num[b.mi], where: posName(b.A), later: b.t > t + 0.3 }; }
+    }
+    T.p2 = p2; tr.stage = "fly2"; tr.flyStart2 = performance.now(); tr.endT2 = ev.clear ? ev.tf : ev.at; tr.endPt2 = ev.clear ? ev.A : ev.pt; setHud();
+  }
+  function toFb(tr, now){ tr.stage = "fb"; tr.fbStart = now; if(tr.st2) tr.camMode = 2; setHud(); }
+  function update(){
+    if(G.phase === "cue"){
+      if((performance.now() - G.cueStart) / 1000 >= G.cues.length * (CUE_SHOW + CUE_GAP) + 0.2){ G.phase = "run"; newTrial(0); setHud(); }
+      return;
+    }
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, T = G.list[tr.i], sc = T.sc, now = performance.now();
+    if(!sc){ endRoundEarly(); return; }
+    var t = simT(tr);
+    if(tr.stage === "play"){
+      if(t >= sc.T){ T.outcome = (sc.type === "open") ? "omission" : "withheld"; if(T.outcome === "withheld") T.pts = 1; toFb(tr, now); }
+    } else if(tr.stage === "fly"){
+      if((now - tr.flyStart) / 1000 >= tr.endT) landed(tr, T, sc, now);
+    } else if(tr.stage === "move"){
+      if(t >= tr.st2.tB){ tr.stage = "play2"; tr.camMode = 2; setHud(); }
+    } else if(tr.stage === "play2"){
+      if(t >= tr.st2.tEnd){ T.p2 = { outcome: "late", pts: 0 }; toFb(tr, now); }
+    } else if(tr.stage === "fly2"){
+      if((now - tr.flyStart2) / 1000 >= tr.endT2){ if(G.shot && T.p2 && T.p2.outcome === "hit") startShot(tr, T, now); else toFb(tr, now); }
+    } else if(tr.stage === "shot"){
+      if((now - tr.shot.t0) / 1000 >= shotSec()) answerShot(-1);
+    } else if(tr.stage === "shotfb"){
+      if((now - tr.shotFb) / 1000 >= 1.6) toFb(tr, now);
+    } else if(tr.stage === "fb"){
+      if((now - tr.fbStart) / 1000 >= CFG.FEEDBACK_SECONDS + (T.p2 && T.p2.outcome !== "skipped" ? 0.4 : 0)){
+        if(tr.i + 1 >= G.types.length) endRound(); else { newTrial(tr.i + 1); setHud(); }
+      }
+    }
+  }
+  function endRoundEarly(){ G.types = G.types.slice(0, G.tr.i); G.list = G.list.slice(0, G.tr.i); endRound(); }
+
+  function ladderStep(ok){
+    var before = G.level;
+    if(ok){ G.consec = 0; G.level = Math.min(CFG.MAX_LEVEL, G.level + 1); return G.level > before ? "up" : "top"; }
+    G.consec++;
+    if(G.consec >= CFG.SLOW_AFTER_MISSES){ G.level = Math.max(1, G.level - 1); G.consec = 0; return G.level < before ? "down" : "floor"; }
+    return "same";
+  }
+  function scoreRound(){
+    var s = { level: G.level, early: G.stat.early, go: 0, hits: 0, intercepts: 0, omissions: 0, led: 0, rts: [], stop: 0, withheld: 0, commissions: 0, trapStop: 0, trapWithheld: 0,
+      points: 0, best: 0, good: 0, shots: 0, shotOk: 0, shotRts: [], s2n: 0, s2hit: 0, s2ic: 0, s2late: 0, s2skip: 0, s2best: 0 };
+    G.list.forEach(function(T){
+      s.points += (T.pts || 0) + ((T.p2 && T.p2.pts) || 0) + ((T.shot && T.shot.pts) || 0);
+      if(T.shot){ s.shots++; if(T.shot.ok){ s.shotOk++; s.shotRts.push(T.shot.rt); } }
+      if(T.type === "open"){ s.go++; if(T.outcome === "hit"){ s.hits++; if(T.led) s.led++; s.rts.push(T.rt); if(T.tag === "best") s.best++; else if(T.tag === "good") s.good++; } else if(T.outcome === "intercept") s.intercepts++; else s.omissions++; }
+      else { s.stop++; if(T.outcome === "withheld") s.withheld++; else s.commissions++; if(T.type === "trap"){ s.trapStop++; if(T.outcome === "withheld") s.trapWithheld++; } }
+      if(T.p2){ if(T.p2.outcome === "skipped") s.s2skip++; else { s.s2n++; if(T.p2.outcome === "hit"){ s.s2hit++; if(T.p2.tag === "best") s.s2best++; } else if(T.p2.outcome === "intercept") s.s2ic++; else s.s2late++; } }
+    });
+    s.hitRate = s.go ? s.hits / s.go : 0; s.withheldRate = s.stop ? s.withheld / s.stop : 1; s.rt = mean(s.rts);
+    s.bonusShare = s.hits ? (s.best + s.good) / s.hits : 1;
+    s.passed = (MODE === "open") ? (s.hitRate >= CFG.PASS_OPEN && s.bonusShare >= CFG.PASS_BONUS) : (s.hitRate >= CFG.PASS_HIT && s.withheldRate >= CFG.PASS_HOLD);
+    return s;
+  }
+  function endRound(){
+    var s = scoreRound(); var dir = ladderStep(s.passed);
+    s.idx = G.round; s.cue = CFG.LEVELS[s.level - 1].cue; G.results.push(s);
+    G.phase = "feedback"; G.tr = null;
+    var lines = ["Completed " + s.hits + " of " + s.go + " passes" + (s.rt === null ? "" : " (on average " + Math.round(s.rt) + " ms after the lane opened)") + (s.intercepts ? ", " + s.intercepts + " intercepted" : "") + (s.omissions ? ", " + s.omissions + " not made in time" : "") + "." + (s.hits ? " " + s.best + " went to the best option, " + s.good + " to a good one." : "")];
+    if(MODE === "hold") lines.push("Held on " + s.withheld + " of " + s.stop + " plays where no pass could get through.");
+    if(G.second) lines.push("Second passes: " + s.s2hit + " completed of " + s.s2n + " tried" + (s.s2skip ? " (" + s.s2skip + " plays had nobody in view to pass to)" : "") + ".");
+    if(G.shot) lines.push("Shots: " + s.shotOk + " in the right corner of " + s.shots + " taken" + (s.s2hit > s.shots ? "" : "") + ".");
+    lines.push("Points this round: " + s.points + ".");
+    if(s.passed) lines.push(dir === "up" ? "Passed! Next round is harder (level " + G.level + ")." : "Passed! Already at the top level.");
+    else {
+      var why = [];
+      if(s.hitRate < (MODE === "open" ? CFG.PASS_OPEN : CFG.PASS_HIT)) why.push("too few passes completed");
+      if(MODE === "open" && s.hitRate >= CFG.PASS_OPEN && s.bonusShare < CFG.PASS_BONUS) why.push("too few passes to a dangerous, open spot");
+      if(MODE === "hold" && s.withheldRate < CFG.PASS_HOLD) why.push("too many passes into covered lanes");
+      lines.push("Not passed (" + why.join(" and ") + ").");
+      if(dir === "same") lines.push("Same level next. One more miss in a row makes it easier.");
+      else if(dir === "down") lines.push("Two misses in a row, so the next round is easier (level " + G.level + ").");
+      else lines.push("Already at the easiest level.");
+    }
+    var last = G.round >= G.rounds;
+    setMsg(lines.join("\n"), s.passed ? "good" : "bad", last ? "See results" : "Next round", nextRound); setHud();
+  }
+
+  /* ================= summary ================= */
+  function bpnyHook(){
+    try{
+      var r = G.results, p = r.filter(function(x){ return x.passed; });
+      var go = r.reduce(function(a, x){ return a + x.go; }, 0), hits = r.reduce(function(a, x){ return a + x.hits; }, 0);
+      var st = r.reduce(function(a, x){ return a + x.stop; }, 0), wh = r.reduce(function(a, x){ return a + x.withheld; }, 0);
+      function sm(k){ return r.reduce(function(a, x){ return a + (x[k] || 0); }, 0); }
+      bpnyReport(_bpAddTime({ level: _bpMax(p.map(function(x){ return x.level; })), levelLabel: "Top level passed",
+        accuracy: _bpPct((go + st) ? (hits + wh) / (go + st) : null), accuracyLabel: "All plays right %",
+        extras: { mode: "strategic-" + MODE, endLevel: G.level, rounds: r.length, roundsPassed: p.length, completedPct: _bpPct(go ? hits / go : null), stopHeldPct: _bpPct(st ? wh / st : null),
+          points: sm("points"), bestOptionPasses: sm("best"), goodOptionPasses: sm("good"), secondPass: G.second ? "on" : "off", secondTried: sm("s2n"), secondCompleted: sm("s2hit"),
+          ledPasses: sm("led"), earlyPresses: sm("early"),
+          shotLayer: G.shot ? "on" : "off", shotSymbols: G.shot ? G.seq : 0, shotSymbolsSetting: G.shot ? G.seqSel : "", shotCode: G.shot ? G.code : "", shotMap: G.shot ? G.map : "", shotMapSetting: G.shot ? G.mapSel : "", shotSeconds: G.shot ? shotSec() : 0, shots: sm("shots"), shotsCorrect: sm("shotOk"), shotCorrectPct: _bpPct(sm("shots") ? sm("shotOk") / sm("shots") : null) } },
+        r.reduce(function(a, x){ return a.concat(x.rts || []); }, []), "reaction", 1));
+    }catch(e){}
+  }
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results;
+    function sum(k){ return res.reduce(function(a, r){ return a + (r[k] || 0); }, 0); }
+    var go = sum("go"), hits = sum("hits"), ic = sum("intercepts"), om = sum("omissions"), led = sum("led"), stop = sum("stop"), wh = sum("withheld"), tS = sum("trapStop"), tW = sum("trapWithheld"), early = sum("early");
+    var pts = sum("points"), best = sum("best"), good = sum("good"), s2n = sum("s2n"), s2h = sum("s2hit"), s2i = sum("s2ic"), s2l = sum("s2late"), s2s = sum("s2skip");
+    var all = []; res.forEach(function(r){ all = all.concat(r.rts); });
+    var m = mean(all), s = sd(all), maxLv = Math.max.apply(null, res.map(function(r){ return r.level; }).concat([1]));
+    var rows = res.map(function(r){
+      return "<tr><td>" + r.idx + "</td><td>" + r.level + "</td><td>" + (r.cue === "lane" ? "lane line" : "none") + "</td><td>" + r.hits + "/" + r.go + "</td><td>" + r.intercepts + "</td><td>" + r.best + " / " + r.good + "</td>" +
+        (MODE === "hold" ? "<td>" + r.withheld + "/" + r.stop + "</td>" : "") + (G.second ? "<td>" + r.s2hit + "/" + r.s2n + "</td>" : "") +
+        "<td>" + r.points + "</td><td>" + ms(r.rt) + "</td><td><span class='" + (r.passed ? "ok" : "no") + "'>" + (r.passed ? "pass" : "miss") + "</span></td></tr>";
+    }).join("");
+    $("endCard").innerHTML =
+      "<h2>All done</h2><div class='box'>" +
+        "<div class='kv'><span>Points</span><span><b>" + pts + "</b></span></div>" +
+        "<div class='kv'><span>Passes completed</span><span>" + hits + " of " + go + " (" + pct(go ? hits / go : null) + ")</span></div>" +
+        "<div class='kv'><span>To the best option / a good option</span><span>" + best + " / " + good + " (" + pct(hits ? (best + good) / hits : null) + " of completed passes)</span></div>" +
+        "<div class='kv'><span>Intercepted</span><span>" + ic + "</span></div>" +
+        "<div class='kv'><span>Not made in time</span><span>" + om + "</span></div>" +
+        (G.second ? "<div class='kv'><span>Second passes completed</span><span>" + s2h + " of " + s2n + " tried (" + s2i + " intercepted, " + s2l + " not made in time" + (s2s ? ", " + s2s + " plays had nobody in view" : "") + ")</span></div>" : "") +
+        (G.shot ? "<div class='kv'><span>Shots in the right corner</span><span>" + sum("shotOk") + " of " + sum("shots") + " (" + pct(sum("shots") ? sum("shotOk") / sum("shots") : null) + ")</span></div>" : "") +
+        "<div class='kv'><span>Average time from lane opening to release</span><span>" + ms(m) + "</span></div>" +
+        "<div class='kv'><span>Spread in that time (standard deviation)</span><span>" + ms(s) + "</span></div>" +
+        (MODE === "hold" ? "<div class='kv'><span>Held on no-pass plays</span><span>" + wh + " of " + stop + " (" + pct(stop ? wh / stop : null) + ")</span></div>" +
+        "<div class='kv'><span>Held on 'looks open' traps</span><span>" + (tS ? tW + " of " + tS + " (" + pct(tW / tS) + ")" : "not used at the levels played") + "</span></div>" : "") +
+        "<div class='kv'><span>Early presses (under " + Math.round(CFG.MIN_PRESS * 1000) + " ms into the play)</span><span>" + early + "</span></div>" +
+        "<div class='kv'><span>Highest level played / final level</span><span>" + maxLv + " / " + G.level + "</span></div></div>" +
+      "<p class='small'>Levels change between rounds, so read the numbers as a rough trend. The points use my own simplified idea of a dangerous spot (close to the net and in front of it) and of room (distance to the nearest defender when the puck arrives). They are a teaching score, not a validated measure. A round passes when the completion rate reaches its target" + (MODE === "hold" ? " and the hold rate reaches its target, so holding every time does not pass" : " and enough of the passes went to a dangerous, open spot") + ".</p>" +
+      "<h3>Round by round</h3><table><thead><tr><th>#</th><th>Level</th><th>Help</th><th>Completed</th><th>Intercepted</th><th>Best / good</th>" + (MODE === "hold" ? "<th>Held</th>" : "") + (G.second ? "<th>2nd pass</th>" : "") + "<th>Points</th><th>Avg release time</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row' style='margin-top:10px'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = [TITLE, "Points: " + pts, "Passes completed: " + hits + "/" + go, "To best / good option: " + best + " / " + good, "Intercepted: " + ic, "Avg release time after lane opened: " + ms(m) + " (SD " + ms(s) + ")"];
+      if(G.second) lines.push("Second passes: " + s2h + "/" + s2n);
+      if(G.shot) lines.push("Shots right: " + sum("shotOk") + "/" + sum("shots") + " (" + G.seq + " symbol(s), code " + G.code + ", corners " + G.map + ", " + shotSec() + " s)");
+      if(MODE === "hold") lines.push("Holds: " + wh + "/" + stop, "Traps held: " + (tS ? tW + "/" + tS : "-"));
+      lines.push("Early presses: " + early, "Final level: " + G.level);
+      res.forEach(function(r){ lines.push("Round " + r.idx + " L" + r.level + ": completed " + r.hits + "/" + r.go + (MODE === "hold" ? ", held " + r.withheld + "/" + r.stop : "") + ", " + r.points + " pts, " + (r.passed ? "pass" : "miss")); });
+      var b = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy results"; }, 1400); }catch(e){}
+    });
+  }
+  function showStart(){
+    G.phase = "idle"; G.tr = null; setMsg(null); setHud();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= drawing ================= */
+  var hitBoxes = [];
+  function latOf(p, cam){ var c = Math.cos(cam.yaw || 0), s = Math.sin(cam.yaw || 0); return -(cam.x - p.x) * s + (p.y - cam.y) * c; }
+  function depthOf(p, cam){ var c = Math.cos(cam.yaw || 0), s = Math.sin(cam.yaw || 0); return (cam.x - p.x) * c + (p.y - cam.y) * s; }
+  function camFor(tr, sc, t){
+    if(tr.camMode === 2 && tr.st2) return tr.st2.cam;
+    if(tr.stage === "move" && tr.st2){
+      var k = clamp((t - tr.tA) / CFG.MOVE_SEC, 0, 1); k = k * k * (3 - 2 * k); var a = sc.C, b = tr.st2.cam;
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, yaw: a.yaw + angDiff(a.yaw, b.yaw) * k };
+    }
+    return sc.C;
+  }
+  function banner(main, color, sub){
+    ctx.font = "700 24px system-ui, sans-serif"; var tw = Math.max(ctx.measureText(main).width, 0) + 40, h = sub ? 70 : 48;
+    if(sub){ ctx.font = "600 15px system-ui, sans-serif"; tw = Math.max(tw, ctx.measureText(sub).width + 40); }
+    ctx.fillStyle = "rgba(15,18,24,.88)"; ctx.fillRect(W / 2 - tw / 2, 14, tw, h);
+    ctx.font = "700 24px system-ui, sans-serif"; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(main, W / 2, 38);
+    if(sub){ ctx.font = "600 15px system-ui, sans-serif"; ctx.fillStyle = "#e8edf5"; ctx.fillText(sub, W / 2, 62); }
+  }
+  function draw(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    hitBoxes = [];
+    var tr = G.tr, T = tr && G.list[tr.i], sc = T && T.sc;
+    if(G.phase === "cue"){ drawCue(); return; }
+    if(!sc){ fpBackdrop({ x: 62, y: 42.5, yaw: 0.3 }); fpOwnStick(); if(G.phase === "intro" && G.shot && G.map !== "exact") drawKeyChart(); return; }
+    if(tr.stage === "shot" || tr.stage === "shotfb"){ fpBackdrop(tr.st2 ? tr.st2.cam : sc.C); drawShot(tr, T); return; }
+    var t = simT(tr), cam = camFor(tr, sc, t), cfg = lv(), st2 = tr.st2, in2 = (tr.camMode === 2 && st2);
+    fpBackdrop(cam);
+    if(cfg.cue === "lane") fpGroundLine(HOME, true, "rgba(243,182,45,.55)", 2, "rgba(243,182,45,.10)");
+    var mates = in2 ? st2.mates : sc.mates, src = in2 ? st2.R : sc.C, nums = in2 ? st2.num : sc.num, skip = in2 ? st2.ex : -1;
+    var mp = mates.map(function(e){ return pos(e, t); }), dp = sc.defs.map(function(e){ return pos(e, t); });
+    var playing = (tr.stage === "play" || tr.stage === "play2");
+    if(playing && cfg.cue === "lane"){
+      var who = [];
+      if(MODE === "open" || in2){ mates.forEach(function(_, j){ if(j !== skip && (!in2 || nums[j])) who.push(j); }); } else who = [sc.target];
+      who.forEach(function(mi){ var ev = passEvalFrom(src, mates, sc.defs, mi, t); fpLane(cam, ev.A, ev.clear ? "#2fae66" : "#e8604c", !ev.clear, 4); fpRing(ev.A, cam, 2.0, ev.clear ? "#2fae66" : "#e8604c", 3, 0.9); });
+    }
+    var lastEv = in2 ? (T.p2 && T.p2.ev) : T.ev, lastPt = in2 ? tr.endPt2 : tr.endPt;
+    if(!playing && lastEv && !(tr.stage === "move")){ fpLane(cam, lastPt, lastEv.clear ? "#2fae66" : "#e8604c", !lastEv.clear, 5); }
+    var items = [];
+    if(!in2 && fpProj(GOALIE, cam)) items.push({ p: GOALIE, o: FP_GOALIE, kind: "g" });
+    if(in2 && fpProj(GOALIE, cam)) items.push({ p: GOALIE, o: FP_GOALIE, kind: "g" });
+    dp.forEach(function(p, i){ items.push({ p: p, o: FP_OPP, kind: "d", i: i }); });
+    mp.forEach(function(p, i){
+      if(i === skip) return; if(tr.camMode === 1 && tr.stage === "move" && i === T.mi) return;
+      var num = nums[i]; items.push({ p: p, o: (MODE === "open" || in2) && num ? Object.assign({}, FP_TEAM, { num: String(num) }) : FP_TEAM, kind: "m", i: i });
+    });
+    items.sort(function(a, b){ return depthOf(b.p, cam) - depthOf(a.p, cam); });
+    var bestMi = (T.better && tr.stage === "fb" && !in2) ? T.better.mi : (T.p2 && T.p2.better && tr.stage === "fb" && in2 ? T.p2.better.mi : -1);
+    items.forEach(function(it){
+      if(it.kind === "m" && !in2 && MODE === "hold" && it.i === sc.target && tr.stage !== "fb"){
+        var pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+        fpRing(it.p, cam, 3.4 + 0.8 * pulse, "#f3b62d", 5, 0.6 + 0.35 * pulse); fpRing(it.p, cam, 2.6, "#f3b62d", 4, 1);
+      }
+      if(it.kind === "m" && it.i === bestMi) fpRing(it.p, cam, 3.2, "#f3b62d", 5, 1);
+      var ev0 = in2 ? (T.p2 && T.p2.ev) : T.ev;
+      if(it.kind === "d" && !playing && ev0 && !ev0.clear && ev0.byDef === it.i && tr.stage !== "move") fpRing(it.p, cam, 4.2, "#e8604c", 4);
+      var lean = 0;
+      if(it.kind !== "g"){ var ent0 = (it.kind === "m" ? mates : sc.defs)[it.i], p1 = pos(ent0, t + 0.1), p2b = pos(ent0, t - 0.1); lean = clamp(-(latOf(p1, cam) - latOf(p2b, cam)) / 0.2 * 0.04, -0.4, 0.4); }
+      var fg = fpFigure(it.p, cam, Object.assign({ lean: lean }, it.o));
+      if(fg && it.kind === "m") hitBoxes.push({ i: it.i, box: fg.box });
+    });
+    if(MODE === "hold" && !in2 && tr.stage !== "fb" && tr.stage !== "move"){
+      var mk = fpProjH(mp[sc.target], cam, 7.4);
+      if(mk){ var ms2 = Math.max(9, mk.s * 0.9); ctx.fillStyle = "#f3b62d"; ctx.strokeStyle = "#101722"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(mk.x - ms2, mk.y - ms2 * 1.4); ctx.lineTo(mk.x + ms2, mk.y - ms2 * 1.4); ctx.lineTo(mk.x, mk.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    }
+    // the puck
+    var hand = fpOwnStick(), puck = { x: hand.x, y: hand.y, r: 15 };
+    function atWorld(w){ var q = fpProjH(w, cam, 0.4); return q ? { x: q.x, y: q.y, r: Math.max(4, q.s * 0.35) } : null; }
+    var flying = (!in2 && (tr.stage === "fly" || (tr.stage === "fb" && !tr.st2 && T.ev))) || (in2 && (tr.stage === "fly2" || tr.stage === "fb"));
+    if(flying){
+      var ev = in2 ? (T.p2 && T.p2.ev) : T.ev, endT = in2 ? tr.endT2 : tr.endT, endPt = in2 ? tr.endPt2 : tr.endPt, fs = in2 ? tr.flyStart2 : tr.flyStart, flyNow = in2 ? tr.stage === "fly2" : tr.stage === "fly";
+      if(ev){
+        var el = flyNow ? (performance.now() - fs) / 1000 : endT, k = Math.min(1, el / Math.max(0.01, endT)), q;
+        if(!flyNow){ var holder = ev.clear ? mp[in2 ? T.p2.mi : T.mi] : dp[ev.byDef]; q = atWorld(holder) || atWorld(endPt); if(q) puck = q; }
+        else { q = atWorld(endPt); if(q) puck = { x: hand.x + (q.x - hand.x) * k, y: hand.y + (q.y - hand.y) * k, r: 15 + (q.r - 15) * k }; }
+      }
+    }
+    fpPuck(puck.x, puck.y, puck.r);
+    // feedback banner
+    if(tr.stage === "fb" || tr.stage === "move"){
+      if(in2 && T.p2 && tr.stage === "fb"){
+        var p2 = T.p2, main2, col2, sub2 = null;
+        if(p2.outcome === "hit"){ main2 = "Second pass complete!  +" + p2.pts; col2 = "#3ddc84"; sub2 = TAGS[p2.tag] + (p2.better ? " · better: #" + p2.better.num + " " + p2.better.where + (p2.better.later ? " (a moment later)" : "") : ""); }
+        else if(p2.outcome === "intercept"){ main2 = "Second pass intercepted"; col2 = "#e8604c"; }
+        else { main2 = "No second pass in time"; col2 = "#e8604c"; }
+        banner(main2, col2, sub2);
+      } else {
+        var key = T.outcome === "hit" ? (T.led ? "led" : "hit") : T.outcome, f = FB[key], label = f[0] + (T.pts ? "  +" + T.pts : ""), sub = null;
+        if(T.outcome === "hit"){ sub = TAGS[T.tag] + (T.better ? " · better: #" + T.better.num + " " + T.better.where + (T.better.later ? " (a moment later)" : "") : ""); }
+        if(T.p2 && T.p2.outcome === "skipped") sub = (sub ? sub + " · " : "") + "Nobody in view for a second pass";
+        banner(label, f[1], sub);
+      }
+    }
+    // time bar
+    if(playing){ var t0b = tr.stage === "play2" ? st2.tB : 0, t1b = tr.stage === "play2" ? st2.tEnd : sc.T, fr = clamp((t - t0b) / (t1b - t0b), 0, 1); ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(W * 0.3, H - 10, W * 0.4, 4); ctx.fillStyle = "#f3b62d"; ctx.fillRect(W * 0.3, H - 10, W * 0.4 * (1 - fr), 4); }
+    if(tr.stage === "play2"){ ctx.font = "700 15px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillText("Second pass: press a number or click a teammate", W / 2, 10); }
+  }
+  function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+  /* ================= input ================= */
+  function pressTarget(){ if(G.phase === "run" && G.tr){ var T = G.list[G.tr.i]; if(T && T.sc) doPass(T.sc.target); } }
+  document.addEventListener("keydown", function(ev){
+    if(G.phase !== "run" || !G.tr) return;
+    var T = G.list[G.tr.i]; if(!T || !T.sc) return;
+    if(G.tr.stage === "shot" && /^[1-4]$/.test(ev.key)){ if(!ev.repeat) answerShot(parseInt(ev.key, 10) - 1); return; }
+    if(G.tr.stage === "play2" && /^[1-9]$/.test(ev.key)){ var j = G.tr.st2.num.indexOf(parseInt(ev.key, 10)); if(j >= 0 && !ev.repeat) doPass2(j); return; }
+    if(MODE === "hold" && (ev.code === "Space" || ev.key === " ")){ ev.preventDefault(); if(!ev.repeat) pressTarget(); return; }
+    if(MODE === "open" && /^[1-9]$/.test(ev.key)){
+      var n = parseInt(ev.key, 10), mi = T.sc.num.indexOf(n); if(mi >= 0 && !ev.repeat) doPass(mi);
+    }
+  });
+  document.addEventListener("keyup", function(ev){ if(G.phase === "run" && (ev.code === "Space" || ev.key === " ")) ev.preventDefault(); });
+  canvas.addEventListener("pointerdown", function(ev){
+    if(G.phase !== "run") return;
+    ev.preventDefault();
+    var tr = G.tr; if(!tr) return;
+    if(tr.stage === "shot"){ var rc = canvas.getBoundingClientRect(), sx = ev.clientX - rc.left, sy = ev.clientY - rc.top; for(var k = 0; k < shotBoxes.length; k++){ var b0 = shotBoxes[k]; if(sx >= b0.x0 && sx <= b0.x1 && sy >= b0.y0 && sy <= b0.y1){ answerShot(b0.i); return; } } return; }
+    if(tr.stage === "shotfb") return;
+    if(tr.stage !== "play2" && MODE === "hold"){ pressTarget(); return; }
+    var r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, best = null;
+    for(var i = hitBoxes.length - 1; i >= 0; i--){ var b = hitBoxes[i].box; if(x >= b.x0 - 8 && x <= b.x1 + 8 && y >= b.y0 - 8 && y <= b.y1 + 8){ best = hitBoxes[i]; break; } }
+    if(best){ if(tr.stage === "play2") doPass2(best.i); else if(tr.stage === "play") doPass(best.i); }
+  });
+
+  /* ================= wiring ================= */
+  (function(){
+    var s = $("optLevel"), i, o;
+    for(i = 1; i <= CFG.MAX_LEVEL; i++){
+      var c = CFG.LEVELS[i - 1]; o = document.createElement("option"); o.value = i;
+      o.textContent = "Level " + i + ": " + nMatesFor(c) + " teammates, " + c.defs + " defenders, lane open " + c.win.toFixed(2) + " s" + (c.cue === "lane" ? ", lane line" : "") + (MODE === "hold" && c.pTrap > 0 ? ", traps" : "");
+      s.appendChild(o);
+    }
+    s.value = CFG.START_LEVEL;
+  })();
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){
+    if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

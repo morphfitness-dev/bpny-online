@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Half-Ice: Puck Chase (prototype)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --team:#2f86ff; --opp:#ff9f1a; --good:#46c37b; --bad:#e8604c; --gold:#f3b62d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{max-width:calc(68vh * 104 / 88);margin-left:auto;margin-right:auto;display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600} .hud small{color:var(--muted)}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:calc(68vh * 104 / 88);margin:0 auto}
+  canvas{display:block;width:100%;aspect-ratio:104/88;touch-action:manipulation}
+  .msgbar{position:relative;min-height:84px;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;background:rgba(15,18,24,.92);border-top:1px solid var(--line)}
+  .msgbar .txt{font-size:16px;line-height:1.35;white-space:pre-line;text-align:center}
+  .txt.good{color:var(--good)} .txt.bad{color:var(--bad)}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.94);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden],.msgbar[hidden],button[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:620px;width:100%}
+  .card.wide{max-width:900px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p,.card li{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--team);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .box{background:#11151d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .na{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .foot{color:var(--muted);font-size:12px;margin:8px 2px 0}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+
+  .choiceRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .choiceRow:empty{display:none}
+  .msgbar{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Half-Ice: Puck Chase <small style="color:var(--muted);font-weight:400">prototype</small></h1>
+  <p class="sub">Follow the puck through a series of passes while everyone keeps moving.</p>
+  <div class="hud">
+    <span>Round <b id="hRound">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>In play <b id="hSetup">–</b></span>
+    <span>Timer <b id="hTime">–</b></span>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <div class="choiceRow" id="choiceRow"></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Puck Chase</h2>
+        <p>The marked player starts with the puck. It is passed from player to player while everyone, including orange defenders, drifts around. At the start the puck is easy to see. At higher levels it <b>disappears</b>, and you only get a quick purple line for each pass. When the passing stops, answer the question: who has the puck now, or (from level 6 sometimes) who had it two passes before the last pass. Click a player or press their number.</p>
+        <p class="small"><b>Working memory (optional N-back):</b> turn it on below and a symbol (number, letter, shape or colour) flashes above each player as the puck reaches them. After the puck question you are also asked what symbol was shown N passes before the last one. Plays get a few passes longer at higher N. N is the same for every play; it does not move with the level.</p>
+        <p class="small">Prototype notes: plays are generated by the computer, not taken from real game footage. Right answers come from simple geometry and counting, not from coaching. Levels, speeds and timings are first guesses and have not been tested with athletes.</p>
+        <div class="grid">
+          <div><label for="optLevel">Starting level</label><select id="optLevel"></select></div>
+          <div><label for="optRounds">Rounds</label><select id="optRounds"><option value="10">10</option><option value="12" selected>12</option><option value="14">14</option></select></div>
+          <div><label for="optNback">Working memory (N-back)</label><select id="optNback"><option value="0" selected>Off</option><option value="1">1-back</option><option value="2">2-back</option><option value="3">3-back</option><option value="4">4-back</option><option value="5">5-back</option><option value="6">6-back</option><option value="7">7-back</option></select></div>
+          <div><label for="optNbType">N-back symbols</label><select id="optNbType"><option value="number" selected>Numbers (1 to 4)</option><option value="letter">Letters (A to D)</option><option value="shape">Shapes (circle, square, triangle, diamond)</option><option value="colour">Colours (red, blue, green, yellow)</option><option value="combo">Combination of all four kinds</option></select></div>
+          <div><label for="optTimer">Decision timer</label><select id="optTimer"><option value="off" selected>Off (no rush)</option><option value="on">On (gets shorter with level)</option></select></div>
+        </div>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+    <div class="overlay" id="endOverlay" hidden><div class="card wide" id="endCard"></div></div>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Rink drawn to standard dimensions (200 ft × 85 ft, this view shows one half). Check dimensions and rules for your age group before using it in a program. Browser timing is not lab-grade.</p>
+</div>
+<script>
+(function(){
+  "use strict";
+  var DRILL_ID = "hockey-puck-chase";
+
+  /* ===== settings sent by the BPNY hub's session builder (ignored when opened on its own) ===== */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ===== report to the BPNY hub (does nothing when opened on its own) ===== */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: DRILL_ID, payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  function bpnyHook(){
+    try{
+      var r = G.results, c = r.filter(function(x){ return x.correct; });
+      bpnyReport(_bpAddTime({ level: _bpMax(c.map(function(x){ return x.level; })), levelLabel: "Top level correct",
+        accuracy: _bpPct(r.length ? c.length / r.length : null), accuracyLabel: "Plays correct %",
+        extras: { endLevel: G.level, plays: r.length, correct: c.length, finalLevel: G.level, timedOut: r.filter(function(x){ return x.timedOut; }).length,
+                  nbackN: NB.n, nbackType: NB.n > 0 ? NB.type : null, nbackCorrect: NB.n > 0 ? r.filter(function(x){ return x.nb && x.nb.correct; }).length : null, nbackAccuracy: NB.n > 0 ? _bpPct(r.length ? r.filter(function(x){ return x.nb && x.nb.correct; }).length / r.length : null) : null, nbackRtMeanMs: NB.n > 0 ? (function(a){ return a.length ? Math.round(1000 * _bpAvg(a)) : null; })(r.filter(function(x){ return x.nb && x.nb.rt !== null && x.nb.correct; }).map(function(x){ return x.nb.rt; })) : null,
+                  avgDecisionSec: _bpSec(_bpAvg(c.filter(function(x){ return x.rt !== null; }).map(function(x){ return x.rt; }))) } }, c.filter(function(x){ return x.rt !== null && x.rt !== undefined; }).map(function(x){ return x.rt; }), "decision", 1000));
+    }catch(e){}
+  }
+
+  /* ===== geometry (feet). x: end boards (0) to centre line (100); y: across the ice (0-85) ===== */
+  var RINK = { L: 100, Wd: 85, corner: 28, goalLine: 11, blueLine: 75, crease: 6, dotX: 31, dotDY: 22, circle: 15 };
+  var ZONE = { x0: 16, x1: 72, y0: 9, y1: 76 };
+  var GOALIE = { x: 13.5, y: 42.5 };
+  var SLOW_AFTER_MISSES = 2, MAX_LEVEL = 10;
+  var NB = { n: 0, type: "number" };
+  var NB_SETS = { number: ["1", "2", "3", "4"], letter: ["A", "B", "C", "D"], shape: ["Circle", "Square", "Triangle", "Diamond"], colour: ["Red", "Blue", "Green", "Yellow"] };
+  var NB_HEX = ["#ff3b3b", "#3d7bff", "#2fd07a", "#ffd33d"], NB_KINDS = ["number", "letter", "shape", "colour"];
+  function nbPick(){ var t = NB.type === "combo" ? NB_KINDS[Math.floor(Math.random() * 4)] : NB.type; return { t: t, v: Math.floor(Math.random() * 4) }; }
+  function nbLabel(x){ return NB_SETS[x.t][x.v]; }
+
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1, S = 8, OX = 0, OY = 0;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    S = Math.min(W / 104, H / 88);
+    OX = (W - RINK.L * S) / 2; OY = (H - RINK.Wd * S) / 2;
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+  function px(x){ return OX + x * S; } function py(y){ return OY + y * S; }
+  function distToSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function randZone(){ return { x: rand(ZONE.x0, ZONE.x1), y: rand(ZONE.y0, ZONE.y1) }; }
+  function inZone(p){ return p.x >= ZONE.x0 && p.x <= ZONE.x1 && p.y >= ZONE.y0 && p.y <= ZONE.y1; }
+  function farFromAll(p, list, d){ for(var i = 0; i < list.length; i++){ if(dist(p, list[i]) < d) return false; } return true; }
+
+  /* ===== game state ===== */
+  var SPEC = null;
+  var G = { stage: "puck", pOk: null, pRt: null, pTimed: false, phase: "idle", level: 3, consec: 0, round: 0, rounds: 12, timerOn: false, sc: null, t: 0, answerStart: 0, picked: -1, correct: null, results: [], limit: null, fb: 0 };
+  window.__hk = G;
+  function levelCfg(){ return SPEC.levels[G.level - 1]; }
+  function speed(){ return (window.__hkSpeed || 1); }
+
+  function setHud(){
+    var idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = idle ? "–" : G.round + " / " + G.rounds;
+    $("hLevel").innerHTML = idle ? "–" : G.level + " <small>· " + G.consec + "/" + SLOW_AFTER_MISSES + " misses</small>";
+    $("hSetup").textContent = idle ? "–" : SPEC.setup(levelCfg()) + (NB.n > 0 ? " | " + NB.n + "-back " + NB.type : "");
+    var t = "–";
+    if(G.phase === "play") t = "watch";
+    else if(G.phase === "answer") t = G.limit ? Math.max(0, G.limit - (performance.now() - G.answerStart) / 1000).toFixed(1) + "s" : "no limit";
+    $("hTime").textContent = t;
+  }
+  var msgAction = null;
+  function setMsg(text, cls, btnText, action, choices){
+    var bar = $("msgbar"), row = $("choiceRow");
+    row.innerHTML = "";
+    if(!text){ bar.hidden = true; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var b = $("msgBtn");
+    if(btnText){ b.hidden = false; b.textContent = btnText; msgAction = action; setTimeout(function(){ b.focus(); }, 0); } else { b.hidden = true; msgAction = null; }
+    if(choices){
+      choices.forEach(function(lab, i){
+        var cb = document.createElement("button"); cb.className = "btn ghost"; cb.textContent = (i + 1) + ": " + lab;
+        cb.addEventListener("click", function(){ answer(i); }); row.appendChild(cb);
+      });
+    }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(msgAction) msgAction(); });
+
+  function startGame(){
+    G.level = parseInt($("optLevel").value, 10); G.consec = 0; G.round = 0;
+    G.rounds = parseInt($("optRounds").value, 10); G.timerOn = $("optTimer").value === "on";
+    NB.n = parseInt($("optNback").value, 10) || 0; NB.type = $("optNbType").value; G.results = []; $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    if(G.round >= G.rounds){ showSummary(); return; }
+    G.round++;
+    G.sc = null;
+    for(var tries = 0; tries < 3 && !G.sc; tries++) G.sc = SPEC.make(G.level);
+    if(!G.sc){ setMsg("Could not build a play for this level. Press Quit and try again.", "bad", null); G.phase = "idle"; return; }
+    G.t = 0; G.picked = -1; G.correct = null; G.phase = "play"; G.fb = 0;
+    G.limit = G.timerOn ? levelCfg().time : null;
+    if(SPEC.begin) SPEC.begin(G.sc);
+    setMsg(SPEC.playMsg(G.sc), "", null);
+    setHud();
+  }
+  function toAnswer(){
+    G.phase = "answer"; G.stage = "puck"; G.answerStart = performance.now();
+    setMsg(SPEC.askMsg(G.sc), "", null, null, SPEC.buttons ? SPEC.buttons(G.sc) : null);
+    setHud();
+  }
+  function nbAsk(){
+    var sc = G.sc, P = sc.cfg.passes, tg = sc.nbi[P - NB.n], kind = NB_KINDS.indexOf(tg.t) >= 0 ? tg.t : "number";
+    G.stage = "nb"; G.answerStart = performance.now();
+    setMsg("Memory: what " + kind + " was shown " + NB.n + " pass" + (NB.n > 1 ? "es" : "") + " before the last one? (The last one is the symbol on the player who finished with the puck.) Press 1 to 4.", "", null, null, NB_SETS[kind].slice());
+    setHud();
+  }
+  function nbDone(i, timedOut){
+    var sc = G.sc, P = sc.cfg.passes, tg = sc.nbi[P - NB.n], rt = (performance.now() - G.answerStart) / 1000;
+    sc.nbRes = { n: NB.n, type: NB.type, askedType: tg.t, correct: !timedOut && i === tg.v, rt: timedOut ? null : rt, shown: sc.nbi.map(nbLabel).join(" "), want: nbLabel(tg), answer: (i >= 0 && !timedOut) ? NB_SETS[tg.t][i] : "-", timedOut: !!timedOut };
+    finalize(G.pOk, G.pRt, G.pTimed);
+  }
+  function answer(i){
+    if(G.phase !== "answer") return;
+    if(G.stage === "nb"){ nbDone(i, false); return; }
+    var rt = (performance.now() - G.answerStart) / 1000;
+    G.picked = i;
+    var ok = G.sc.correct.indexOf(i) >= 0;
+    if(G.sc.nbi){ G.pOk = ok; G.pRt = rt; G.pTimed = false; nbAsk(); return; }
+    finalize(ok, rt, false);
+  }
+  function ladderStep(ok){
+    var before = G.level;
+    if(ok){ G.consec = 0; G.level = Math.min(MAX_LEVEL, G.level + 1); return G.level > before ? "up" : "top"; }
+    G.consec++;
+    if(G.consec >= SLOW_AFTER_MISSES){ G.level = Math.max(1, G.level - 1); G.consec = 0; return G.level < before ? "down" : "floor"; }
+    return "same";
+  }
+  function finalize(ok, rt, timedOut){
+    var sc = G.sc, lvPlayed = G.level;
+    var dir = ladderStep(ok);
+    G.correct = ok;
+    G.results.push({ idx: G.round, level: lvPlayed, correct: ok, rt: timedOut ? null : rt, timedOut: timedOut, info: SPEC.info(sc), nb: sc.nbRes || undefined });
+    G.phase = "feedback"; G.fb = 0;
+    var lines = [];
+    if(timedOut) lines.push("Time's up.");
+    else lines.push(ok ? "Correct." : "Not quite.");
+    SPEC.feedback(sc, G.picked).forEach(function(l){ lines.push(l); });
+    if(sc.nbRes){ var nr = sc.nbRes; lines.push((nr.correct ? "Memory: correct. " : (nr.timedOut ? "Memory: time's up. " : "Memory: not quite. ")) + "The " + nr.n + "-back symbol was " + nr.want + (nr.correct ? "" : " (you chose " + nr.answer + ")") + ". Symbols in order: " + nr.shown + "."); }
+    if(ok) lines.push(dir === "up" ? "Next play is harder (level " + G.level + ")." : "Already at the top level.");
+    else if(dir === "same") lines.push("Same level next. One more miss in a row makes it easier.");
+    else if(dir === "down") lines.push("Two misses in a row, so the next play is easier (level " + G.level + ").");
+    else lines.push("Already at the easiest level.");
+    var last = G.round >= G.rounds;
+    setMsg(lines.join("\n"), ok ? "good" : "bad", last ? "See results" : "Next play", nextRound);
+    setHud();
+  }
+
+  /* ===== summary ===== */
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results, n = res.length, right = res.filter(function(r){ return r.correct; });
+    var rts = right.map(function(r){ return r.rt; }).filter(function(x){ return x !== null; });
+    var maxLv = Math.max.apply(null, res.map(function(r){ return r.level; }).concat([1]));
+    var rows = res.map(function(r){
+      return "<tr><td>" + r.idx + "</td><td>" + r.level + "</td><td>" + r.info + "</td><td><span class='" + (r.correct ? "ok" : "no") + "'>" + (r.correct ? "correct" : (r.timedOut ? "time up" : "wrong")) + "</span></td><td>" + (r.rt === null ? "<span class='na'>–</span>" : r.rt.toFixed(2) + " s") + "</td>" + (NB.n > 0 ? "<td><span class='" + (r.nb && r.nb.correct ? "ok" : "no") + "'>" + (r.nb ? (r.nb.correct ? "correct" : "wrong") : "–") + "</span></td>" : "") + "</tr>";
+    }).join("");
+    var m = mean(rts);
+    $("endCard").innerHTML =
+      "<h2>All done</h2><div class='box'>" +
+        "<div class='kv'><span>Correct</span><span>" + right.length + " of " + n + " (" + Math.round(right.length / Math.max(1, n) * 100) + "%)</span></div>" +
+        "<div class='kv'><span>Average decision time on correct answers</span><span>" + (m === null ? "–" : m.toFixed(2) + " s") + "</span></div>" +
+        (NB.n > 0 ? "<div class='kv'><span>" + NB.n + "-back memory (" + NB.type + ")</span><span>" + res.filter(function(r){ return r.nb && r.nb.correct; }).length + " of " + n + "</span></div>" : "") + "<div class='kv'><span>Highest level played</span><span>" + maxLv + "</span></div>" +
+        "<div class='kv'><span>Final level</span><span>" + G.level + "</span></div></div>" +
+      "<p class='small'>Plays are random and difficulty changes between rounds, so treat these numbers as a rough trend, not a precise measurement.</p>" +
+      "<h3>Round by round</h3>" +
+      "<table><thead><tr><th>#</th><th>Level</th><th>Play</th><th>Result</th><th>Decision time</th>" + (NB.n > 0 ? "<th>" + NB.n + "-back</th>" : "") + "</tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = [SPEC.title, "Correct: " + right.length + "/" + n, "Avg decision time (correct): " + (m === null ? "-" : m.toFixed(2) + " s"), "Final level: " + G.level];
+      res.forEach(function(r){ lines.push("Round " + r.idx + " L" + r.level + " (" + r.info + "): " + (r.correct ? "correct" : (r.timedOut ? "time up" : "wrong")) + (r.rt === null ? "" : ", " + r.rt.toFixed(2) + " s")); });
+      var b = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")).then(function(){ b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy results"; }, 1400); }, function(){}); }catch(e){}
+    });
+  }
+  function showStart(){
+    G.phase = "idle"; G.sc = null; setMsg(null); setHud();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ===== rink drawing ===== */
+  function rinkPath(){
+    var r = RINK.corner, L = RINK.L, Wd = RINK.Wd;
+    ctx.beginPath();
+    ctx.moveTo(px(L), py(0)); ctx.lineTo(px(r), py(0));
+    ctx.arc(px(r), py(r), r * S, -Math.PI / 2, -Math.PI, true);
+    ctx.lineTo(px(0), py(Wd - r));
+    ctx.arc(px(r), py(Wd - r), r * S, Math.PI, Math.PI / 2, true);
+    ctx.lineTo(px(L), py(Wd));
+  }
+  function drawRink(){
+    ctx.save();
+    rinkPath(); ctx.closePath(); ctx.fillStyle = "#e9f3fa"; ctx.fill();
+    ctx.clip();
+    ctx.lineWidth = Math.max(1, 0.5 * S);
+    ctx.strokeStyle = "#d33a3a"; ctx.beginPath(); ctx.moveTo(px(RINK.goalLine), py(0)); ctx.lineTo(px(RINK.goalLine), py(RINK.Wd)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(RINK.L - 0.5), py(0)); ctx.lineTo(px(RINK.L - 0.5), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#2b63c9"; ctx.lineWidth = Math.max(2, 1.2 * S);
+    ctx.beginPath(); ctx.moveTo(px(RINK.blueLine), py(0)); ctx.lineTo(px(RINK.blueLine), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#d33a3a"; ctx.fillStyle = "#d33a3a"; ctx.lineWidth = Math.max(1, 0.35 * S);
+    [-1, 1].forEach(function(s){
+      var cx = RINK.dotX, cy = RINK.Wd / 2 + s * RINK.dotDY;
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), RINK.circle * S, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), 1 * S, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = "#d33a3a";
+    [-1, 1].forEach(function(s){ ctx.beginPath(); ctx.arc(px(RINK.blueLine + 5), py(RINK.Wd / 2 + s * RINK.dotDY), 1 * S, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = "rgba(80,150,230,.35)"; ctx.strokeStyle = "#d33a3a";
+    ctx.beginPath(); ctx.arc(px(RINK.goalLine), py(RINK.Wd / 2), RINK.crease * S, -Math.PI / 2, Math.PI / 2, false); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#cfd6df"; ctx.strokeStyle = "#7d8a9a"; ctx.lineWidth = Math.max(1, 0.4 * S);
+    ctx.fillRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S); ctx.strokeRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S);
+    ctx.restore();
+    ctx.strokeStyle = "#6b7788"; ctx.lineWidth = Math.max(2, 0.8 * S);
+    rinkPath(); ctx.stroke();
+  }
+  /* p is in screen pixels */
+  function player(p, color, label, ring){
+    var r = 2.5 * S;
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.arc(p.x + 0.25 * S, p.y + 0.35 * S, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(1.5, 0.35 * S); ctx.stroke();
+    if(ring){ ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, 0.6 * S); ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.9 * S, 0, Math.PI * 2); ctx.stroke(); }
+    if(label){ ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.round(r * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, p.x, p.y + 1); }
+  }
+  function spx(p){ return { x: px(p.x), y: py(p.y) }; }
+  function puckDot(p){ ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1 * S, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#f3b62d"; ctx.lineWidth = Math.max(1.5, 0.35 * S); ctx.stroke(); }
+  function arrow(a, b, color){
+    var ang = Math.atan2(b.y - a.y, b.x - a.x), h = 1.8 * S;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = Math.max(2, 0.55 * S);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(ang - 0.45) * h, b.y - Math.sin(ang - 0.45) * h); ctx.lineTo(b.x - Math.cos(ang + 0.45) * h, b.y - Math.sin(ang + 0.45) * h); ctx.closePath(); ctx.fill();
+  }
+
+  /* ================= drill-specific part ================= */
+    /* ---------- Puck Chase: track the puck through passes while everyone drifts; the puck hides at higher levels ---------- */
+  var PRE = 1.2;
+  SPEC = {
+    title: "Half-Ice: Puck Chase",
+    levels: [   // attackers, defenders, passes, seconds between passes, puck visible, pass-line fade (ms), answer timer (s)
+      { att: 3, defs: 2, passes: 3, gap: 1.0,  vis: true,  fade: 600, time: 10 },
+      { att: 4, defs: 2, passes: 4, gap: 0.95, vis: true,  fade: 600, time: 10 },
+      { att: 4, defs: 3, passes: 4, gap: 0.9,  vis: true,  fade: 600, time: 9 },
+      { att: 4, defs: 3, passes: 5, gap: 0.85, vis: false, fade: 600, time: 9 },
+      { att: 5, defs: 3, passes: 5, gap: 0.8,  vis: false, fade: 550, time: 8 },
+      { att: 5, defs: 4, passes: 6, gap: 0.75, vis: false, fade: 480, time: 8 },
+      { att: 5, defs: 4, passes: 6, gap: 0.7,  vis: false, fade: 420, time: 7 },
+      { att: 5, defs: 5, passes: 7, gap: 0.62, vis: false, fade: 360, time: 7 },
+      { att: 5, defs: 5, passes: 8, gap: 0.55, vis: false, fade: 300, time: 6 },
+      { att: 5, defs: 5, passes: 8, gap: 0.48, vis: false, fade: 240, time: 6 }
+    ],
+    setup: function(c){ return c.att + " attackers, " + c.defs + " defenders, " + c.passes + " passes, " + (c.vis ? "puck visible" : "puck hidden"); },
+    nChoices: function(sc){ return sc.att.length; },
+    playMsg: function(sc){ return "The puck starts with the marked player. Follow it through every pass."; },
+    askMsg: function(sc){ return (sc.q === "final" ? "Who has the puck now?" : "Who had the puck two passes before the last pass?") + " Click a player or press 1–" + sc.att.length + "."; },
+    info: function(sc){ return sc.cfg.att + " att / " + sc.cfg.defs + " def, " + sc.cfg.passes + " passes, " + (sc.q === "final" ? "final holder" : "two back") + (sc.nbi ? ", " + NB.n + "-back " + NB.type : ""); },
+    make: function(lv){
+      var c0 = SPEC.levels[lv - 1], c = {}; for(var kk in c0) c[kk] = c0[kk]; if(NB.n > 0) c.passes = Math.max(c.passes, NB.n + 1);
+      for(var n = 0; n < 500; n++){
+        var att = [], defs = [], g = 0, i;
+        while(att.length < c.att && g++ < 200){ var p = randZone(); if(farFromAll(p, att, 14) && dist(p, GOALIE) > 12) att.push(p); }
+        if(att.length < c.att) continue;
+        g = 0; while(defs.length < c.defs && g++ < 200){ var p2 = randZone(); if(farFromAll(p2, att.concat(defs), 9) && dist(p2, GOALIE) > 10) defs.push(p2); }
+        if(defs.length < c.defs) continue;
+        function mk(p, lo, hi){ var a = rand(0, Math.PI * 2), s = rand(lo, hi); return { x: p.x, y: p.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s }; }
+        var A = att.map(function(p){ return mk(p, 3, 6); }), D = defs.map(function(p){ return mk(p, 4, 7); });
+        var h = [ri(0, c.att - 1)];
+        for(i = 1; i <= c.passes; i++){ var nx; do{ nx = ri(0, c.att - 1); }while(nx === h[i - 1]); h.push(nx); }
+        var q = (lv >= 6 && Math.random() < 0.5) ? "back2" : "final";
+        var ans = q === "final" ? h[c.passes] : h[c.passes - 2];
+        var nbi = NB.n > 0 ? h.map(function(){ return nbPick(); }) : null;
+        return { lv: lv, cfg: c, att: A, defs: D, h: h, q: q, correct: [ans], cur: h[0], flight: null, lines: [], done: 0, frozen: false, nbi: nbi };
+      }
+      return null;
+    },
+    step: function(sc, dt){
+      var all = sc.att.concat(sc.defs), i, j;
+      all.forEach(function(e){
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        if(e.x < ZONE.x0){ e.x = ZONE.x0; e.vx = Math.abs(e.vx); } if(e.x > ZONE.x1){ e.x = ZONE.x1; e.vx = -Math.abs(e.vx); }
+        if(e.y < ZONE.y0){ e.y = ZONE.y0; e.vy = Math.abs(e.vy); } if(e.y > ZONE.y1){ e.y = ZONE.y1; e.vy = -Math.abs(e.vy); }
+        var gd = dist(e, GOALIE); if(gd < 9){ var k = (9 - gd) / (gd || 1); e.x += (e.x - GOALIE.x) * k; e.y += (e.y - GOALIE.y) * k; }
+      });
+      for(i = 0; i < all.length; i++) for(j = i + 1; j < all.length; j++){
+        var d = dist(all[i], all[j]);
+        if(d < 7 && d > 0.001){ var push = (7 - d) / 2, ux = (all[i].x - all[j].x) / d, uy = (all[i].y - all[j].y) / d; all[i].x += ux * push; all[i].y += uy * push; all[j].x -= ux * push; all[j].y -= uy * push; }
+      }
+    },
+    update: function(sc, dt){
+      var c = sc.cfg, t = G.t, fd = Math.max(0.28, 0.55 * c.gap);
+      SPEC.step(sc, dt);
+      // which pass is in flight?
+      var k;
+      for(k = 1; k <= c.passes; k++){
+        var ps = PRE + (k - 1) * c.gap;
+        if(t >= ps && t < ps + fd){
+          if(!sc.flight || sc.flight.k !== k){ sc.flight = { k: k, from: sc.h[k - 1], to: sc.h[k], x1: sc.att[sc.h[k - 1]].x, y1: sc.att[sc.h[k - 1]].y, born: t, end: ps + fd }; }
+          sc.cur = -1; break;
+        }
+        if(t >= ps + fd && sc.done < k){
+          sc.done = k; sc.cur = sc.h[k];
+          if(sc.flight && sc.flight.k === k){ sc.lines.push({ x1: sc.flight.x1, y1: sc.flight.y1, x2: sc.att[sc.h[k]].x, y2: sc.att[sc.h[k]].y, t: t }); sc.flight = null; }
+        }
+      }
+      return t >= PRE + (c.passes - 1) * c.gap + fd + 0.6;
+    },
+    pointer: function(sc, x, y){
+      var best = -1, bd = Infinity;
+      sc.att.forEach(function(m, i){ var d = Math.hypot(x - px(m.x), y - py(m.y)); if(d < bd){ bd = d; best = i; } });
+      return (best >= 0 && bd <= 5.5 * S) ? best : -1;
+    },
+    feedback: function(sc, picked){
+      var seq = sc.h.map(function(i){ return i + 1; }).join(" → ");
+      return ["Puck path: " + seq + ".", (sc.q === "final" ? "The puck finished with number " : "Two passes before the end it was with number ") + (sc.correct[0] + 1) + "."];
+    },
+    draw: function(sc){
+      var ph = G.phase, c = sc.cfg, t = G.t;
+      sc.defs.forEach(function(d){ player(spx(d), "#ff9f1a", null, null); });
+      var showNum = (ph === "answer" || ph === "feedback");
+      // pass lines
+      function line(l, alpha, prog){
+        var a = spx({ x: l.x1, y: l.y1 }), b = spx({ x: l.x2, y: l.y2 });
+        ctx.globalAlpha = alpha; ctx.strokeStyle = "#7a5af8"; ctx.lineWidth = Math.max(2.5, 0.8 * S);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + (b.x - a.x) * prog, a.y + (b.y - a.y) * prog); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      if(ph === "play"){
+        sc.lines.forEach(function(l){ var age = (t - l.t) * 1000, a = 1 - age / c.fade; if(a > 0) line(l, a, 1); });
+        if(sc.flight){
+          var f = sc.flight, pr = clamp((t - f.born) / (f.end - f.born), 0, 1), to = sc.att[f.to];
+          var l2 = { x1: f.x1, y1: f.y1, x2: to.x, y2: to.y }; line(l2, 1, pr);
+        }
+      }
+      sc.att.forEach(function(a, i){
+        var ring = null;
+        if(ph === "play" && sc.cur === i && (t < PRE || c.vis)) ring = "#f3b62d";
+        if(ph === "play" && t < PRE && i === sc.h[0]) ring = "#f3b62d";
+        if(ph === "feedback"){ if(i === sc.correct[0]) ring = "#2fae66"; if(i === G.picked && !G.correct) ring = "#e8604c"; }
+        player(spx(a), "#2f86ff", showNum ? String(i + 1) : null, ring);
+      });
+      // N-back symbols above the player the puck is with / flying to
+      if(ph === "play" && sc.nbi){
+        for(var kq = 0; kq <= c.passes; kq++){
+          var w0 = kq === 0 ? 0.15 : PRE + (kq - 1) * c.gap, w1 = kq === 0 ? PRE - 0.05 : (kq === c.passes ? 1e9 : PRE + kq * c.gap);
+          if(t >= w0 && t < w1){ nbBadge(spx(sc.att[sc.h[kq]]), sc.nbi[kq]); break; }
+        }
+      }
+      // puck
+      var pk = null;
+      if(ph === "play"){
+        if(t < PRE) pk = spx(sc.att[sc.h[0]]);
+        else if(c.vis){
+          if(sc.flight){ var f2 = sc.flight, pr2 = clamp((t - f2.born) / (f2.end - f2.born), 0, 1), s1 = spx({ x: f2.x1, y: f2.y1 }), s2 = spx(sc.att[f2.to]); pk = { x: s1.x + (s2.x - s1.x) * pr2, y: s1.y + (s2.y - s1.y) * pr2 }; }
+          else if(sc.cur >= 0) pk = spx(sc.att[sc.cur]);
+        }
+      } else if(ph === "feedback"){ pk = spx(sc.att[sc.h[c.passes]]); }
+      if(pk) puckDot({ x: pk.x + (ph === "play" && sc.flight ? 0 : 3.2 * S), y: pk.y });
+    }
+  };
+
+  function nbBadge(p, x){
+    var cx = p.x, cy = p.y - 6 * S, r = 3.5 * S;
+    ctx.fillStyle = "#10141b"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(1.5, 0.35 * S);
+    ctx.beginPath(); ctx.rect(cx - r, cy - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    if(x.t === "number" || x.t === "letter"){ ctx.font = "800 " + Math.round(r * 1.5) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(NB_SETS[x.t][x.v], cx, cy + 1); }
+    else if(x.t === "colour"){ ctx.fillStyle = NB_HEX[x.v]; ctx.fillRect(cx - r * 0.78, cy - r * 0.78, r * 1.56, r * 1.56); }
+    else {
+      var q = r * 0.7; ctx.beginPath();
+      if(x.v === 0) ctx.arc(cx, cy, q, 0, Math.PI * 2);
+      else if(x.v === 1) ctx.rect(cx - q, cy - q, q * 2, q * 2);
+      else if(x.v === 2){ ctx.moveTo(cx, cy - q * 1.1); ctx.lineTo(cx + q * 1.1, cy + q * 0.85); ctx.lineTo(cx - q * 1.1, cy + q * 0.85); ctx.closePath(); }
+      else { ctx.moveTo(cx, cy - q * 1.2); ctx.lineTo(cx + q * 1.2, cy); ctx.lineTo(cx, cy + q * 1.2); ctx.lineTo(cx - q * 1.2, cy); ctx.closePath(); }
+      ctx.fill();
+    }
+  }
+  window.__hkSpec = SPEC;
+  /* ================================================== */
+
+  function update(dt){
+    dt *= speed();
+    if(G.phase === "play"){
+      G.t += dt;
+      if(SPEC.update(G.sc, dt)) toAnswer();
+      setHud();
+    } else if(G.phase === "answer"){
+      if(G.limit && (performance.now() - G.answerStart) / 1000 >= G.limit){
+        if(G.stage === "nb") nbDone(-1, true);
+        else if(G.sc.nbi){ G.picked = -1; G.pOk = false; G.pRt = null; G.pTimed = true; nbAsk(); }
+        else finalize(false, null, true);
+      }
+      setHud();
+    } else if(G.phase === "feedback"){ G.fb += dt; }
+  }
+  function draw(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    drawRink();
+    player(spx(GOALIE), "#c9791a", "G", null);
+    if(G.sc) SPEC.draw(G.sc);
+    else if(SPEC.drawIdle) SPEC.drawIdle();
+    canvas.style.cursor = (G.phase === "answer" && SPEC.pointer) ? "pointer" : "default";
+  }
+  var last = performance.now();
+  function loop(ts){
+    var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+    update(dt); draw(); requestAnimationFrame(loop);
+  }
+  canvas.addEventListener("pointerdown", function(ev){
+    if(G.phase !== "answer" || !G.sc || !SPEC.pointer) return;
+    var rc = canvas.getBoundingClientRect(), i = SPEC.pointer(G.sc, ev.clientX - rc.left, ev.clientY - rc.top);
+    if(i >= 0) answer(i);
+  });
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "answer"){
+      var n = parseInt(ev.key, 10);
+      if(n >= 1 && n <= SPEC.nChoices(G.sc)) answer(n - 1);
+    }
+  });
+
+  (function(){
+    var s = $("optLevel"), i, o;
+    for(i = 1; i <= MAX_LEVEL; i++){ o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + ": " + SPEC.setup(SPEC.levels[i - 1]); s.appendChild(o); }
+    s.value = 3;
+  })();
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){
+    if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setHud();
+  requestAnimationFrame(loop);
+})();
+
+</script>
+</body>
+</html>

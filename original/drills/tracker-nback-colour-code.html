@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker + Colour Code N-Back</title>
+<style>
+  :root{
+    --bg:#0c0e13; --panel:#141821; --panel2:#1b2029; --line:#262c38;
+    --text:#e9ecf1; --dim:#8f98a8; --faint:#5d6574;
+    --gold:#f3b62d; --good:#3ecf8e; --bad:#e8604c;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap{ max-width:1100px; margin:0 auto; padding:22px 18px 50px; }
+  h1{ font-size:21px; margin:0 0 5px; font-weight:650; }
+  .sub{ color:var(--dim); font-size:14px; margin:0 0 16px; max-width:760px; line-height:1.5; }
+
+  .stage{
+    position:relative; width:min(100%, calc(66vh * 16 / 10)); aspect-ratio:16/10; margin:0 auto;
+    background:#090b0f; border:1px solid var(--line); border-radius:12px; overflow:hidden;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .stage:fullscreen{ width:100vw; height:100vh; aspect-ratio:auto; border:none; border-radius:0; }
+  .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  .hud{
+    position:absolute; left:0; right:0; top:0; padding:10px 18px; display:flex; justify-content:space-between; gap:12px;
+    pointer-events:none; font-size:12px; color:var(--dim);
+  }
+  .hud .item{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .hud .k{ text-transform:uppercase; letter-spacing:.6px; font-size:10.5px; color:var(--faint); }
+  .hud .v{ font-size:15px; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .hud .v small{ color:var(--dim); font-weight:400; font-size:11.5px; }
+
+  .msgbar{
+    position:absolute; left:0; right:0; bottom:0; padding:10px 18px; min-height:78px;
+    display:flex; align-items:center; gap:12px; font-size:14px; color:var(--text);
+  }
+  .msgbar[hidden]{ display:none; }
+  .msgbar .txt{ flex:1; line-height:1.4; white-space:pre-line; }
+  .msgbar .txt.good{ color:var(--good); }
+  .msgbar .txt.bad{ color:var(--bad); }
+  .memcard{
+    width:54px; height:54px; flex:none; border:1px solid var(--line); border-radius:10px; background:var(--panel);
+    display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:700; color:var(--text);
+  }
+  .memcard[hidden]{ display:none; }
+
+  .swatches{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .swbtn{ display:flex; align-items:center; gap:7px; background:#10141b; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:6px 11px 6px 7px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .swbtn:hover:not(:disabled){ border-color:var(--dim); }
+  .swbtn:disabled{ opacity:.3; cursor:default; }
+  .swbtn .dot{ width:24px; height:24px; border-radius:6px; display:inline-block; }
+  .rcActions{ display:flex; gap:10px; justify-content:flex-end; align-items:center; flex-wrap:wrap; }
+  .codecard{ display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 8px; }
+  .cc{ display:flex; align-items:center; gap:7px; background:#0e1117; border:1px solid var(--line); border-radius:8px; padding:6px 11px; font-size:13px; }
+  .cc i{ width:16px; height:16px; border-radius:4px; display:inline-block; }
+  .bigsym{ font-size:64px; font-weight:800; text-align:center; margin:6px 0 12px; }
+  .ok{ color:var(--good); font-weight:600; } .no{ color:var(--bad); font-weight:600; }
+
+  .btn{
+    background:var(--gold); color:#1b1405; border:none; border-radius:8px; padding:10px 20px;
+    font-size:14px; font-weight:650; cursor:pointer; font-family:inherit; white-space:nowrap;
+  }
+  .btn[hidden]{ display:none; }
+  .btn:hover{ filter:brightness(1.08); }
+  .btn.ghost{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .btn.ghost:hover{ border-color:var(--dim); filter:none; }
+  .btn.match{ background:#e9ecf1; color:#10131a; padding:13px 22px; font-size:15px; }
+  .btn.match.pressed{ background:var(--gold); }
+  .btn:focus-visible, select:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .overlay{
+    position:absolute; inset:0; background:rgba(8,10,14,.88); display:flex; align-items:flex-start; justify-content:center;
+    padding:16px; overflow:auto;
+  }
+  .overlay[hidden]{ display:none; }
+  .card{ width:min(600px,100%); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:22px 24px; margin:auto; }
+  .card.wide{ width:min(860px,100%); }
+  .card h2{ margin:0 0 10px; font-size:18px; }
+  .card h3{ margin:18px 0 8px; font-size:14px; color:var(--text); }
+  .card p{ margin:0 0 12px; color:var(--dim); font-size:13.5px; line-height:1.55; }
+  .card ul{ margin:0 0 12px; padding-left:18px; color:var(--dim); font-size:13.5px; line-height:1.6; }
+  .opts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:14px 0 18px; }
+  .opts label{ font-size:12px; color:var(--dim); display:block; margin-bottom:5px; }
+  .opts select{ width:100%; background:#0e1117; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13.5px; font-family:inherit; }
+  .opts .small{ font-size:11.5px; color:var(--faint); margin-top:5px; line-height:1.4; }
+  .plan{ font-size:13px; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:0 0 14px; }
+
+  .twocol{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:700px){ .twocol{ grid-template-columns:1fr; } }
+  .box{ background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .box h3{ margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--dim); }
+  .kv{ display:flex; justify-content:space-between; gap:12px; font-size:13.5px; padding:5px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .kv:last-child{ border-bottom:none; }
+  .kv span:first-child{ color:var(--dim); }
+  .delta.good{ color:var(--good); font-weight:600; }
+  .delta.bad{ color:var(--bad); font-weight:600; }
+  .caveat{ font-size:12px; color:var(--faint); line-height:1.5; margin-top:10px; }
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0 14px; }
+  th{ text-align:left; color:var(--faint); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td{ padding:7px 8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .ok{ color:var(--good); font-weight:600; }
+  .no{ color:var(--bad); font-weight:600; }
+  .na{ color:var(--faint); }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; justify-content:center; }
+  .foot{ text-align:center; color:var(--faint); font-size:12.5px; margin-top:14px; }
+  .status{ font-size:12px; color:var(--dim); margin-left:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tracker + Colour Code N-Back</h1>
+  <p class="sub">Track the gold ball while a voice reads out numbers, letters and colour names. Each one stands for a colour (every colour has a number 1-4 and a letter A-D). Press SPACE when the colour behind the current item matches the colour N items back, whatever form each came in. Tracking speed and memory difficulty each have their own ladder.</p>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+
+    <div class="hud">
+      <div class="item"><span class="k">Round</span><span class="v" id="hRound">–</span></div>
+      <div class="item" id="hTrackItem"><span class="k">Tracking</span><span class="v" id="hTrack">–</span></div>
+      <div class="item" id="hMemItem"><span class="k">Memory</span><span class="v" id="hMem">–</span></div>
+      <div class="item"><span class="k">Time</span><span class="v" id="hTime">–</span></div>
+    </div>
+
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="memcard" id="memCard" hidden></div>
+      <div class="txt" id="msgText"></div>
+      <button class="btn match" id="matchBtn" hidden>MATCH <span style="font-weight:400">(space)</span></button>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>How it works</h2>
+        <ul>
+          <li><b>Tracking:</b> one gold ball is highlighted, then all six look identical and move. At the end, pick the one you followed.</li>
+          <li><b>Memory (code n-back):</b> a voice reads items one at a time: a number, a letter or a colour name. Each stands for a colour. Press SPACE when the colour behind the current item is the same colour as the item N back, even if one was a number and the other a letter. The first N items are warm-up.</li>
+          <li><b>Two ladders:</b> tracking speed and memory difficulty each go up after a pass, stay after one miss, and drop after two misses in a row. A memory round passes at 75% balanced accuracy.</li>
+          <li><b>Baselines:</b> the first rounds are tracking-only and memory-only, so the dual-task rounds can be compared with each skill on its own.</li>
+        </ul>
+        <div class="plan" id="planText"></div>
+        <div class="opts">
+          <div>
+            <label for="optTrackLevel">Tracking start level</label>
+            <select id="optTrackLevel"></select>
+          </div>
+          <div>
+            <label for="optMemLevel">Memory start level</label>
+            <select id="optMemLevel"></select>
+          </div>
+          <div>
+            <label for="optBase">Baseline rounds per skill</label>
+            <select id="optBase">
+              <option value="1" selected>1 each</option>
+              <option value="2">2 each (steadier comparison)</option>
+            </select>
+          </div>
+          <div>
+            <label for="optSeconds">Round length (testing option)</label>
+            <select id="optSeconds">
+              <option value="10">10 seconds</option>
+              <option value="20">20 seconds</option>
+              <option value="30" selected>30 seconds</option>
+            </select>
+          </div>
+          <div>
+            <label for="optDelivery">Delivery</label>
+            <select id="optDelivery">
+              <option value="voice" selected>Spoken only</option>
+              <option value="both">Spoken + on screen</option>
+              <option value="screen">On screen only</option>
+            </select>
+            <div class="small"><button class="btn ghost" id="testSound" style="padding:6px 12px;font-size:12.5px;">Test sound</button><span class="status" id="voiceStatus"></span></div>
+          </div>
+        </div>
+        <div class="opts">
+          <div><label for="optCode">Code</label><select id="optCode"><option value="fixed" selected>Fixed (same every round)</option><option value="session">New random code each session</option><option value="round">New random code every round (rule change)</option></select></div>
+          <div><label for="optShow">Code strip during rounds</label><select id="optShow"><option value="show" selected>Show</option><option value="hide">Hide (shown only while getting ready)</option></select></div>
+          <div><label for="optForms">Item type</label><select id="optForms"><option value="follow" selected>Follow the level</option><option value="num">Numbers only</option><option value="let">Letters only</option><option value="col">Colour names only</option><option value="mix">Numbers + letters + colours mixed</option></select></div>
+        </div>
+        <div class="small">Current code (colour = number = letter):</div>
+        <div class="codecard" id="codeCard"></div>
+        <div style="margin:4px 0 12px"><button class="btn ghost" id="practiceBtn">Practise the code</button></div>
+        <button class="btn" id="startBtn">Start drill</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="practiceOverlay" hidden><div class="card" id="practiceCard"></div></div>
+
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Browser timing and speech are good enough for training but not lab-grade. Treat reaction times as relative to you, and expect speech to start a fraction of a second after the scheduled moment.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: "tracker-nback-colour-code", payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  function bpnyHook(){
+    try{
+      var r = G.results, d = r.filter(function(x){ return x.type === "dual"; });
+      var bt = r.filter(function(x){ return x.type === "track"; }), bm = r.filter(function(x){ return x.type === "memory" && x.mem; });
+      function ms(x){ return x.mem.bal !== undefined ? x.mem.bal : x.mem.frac; }
+      var ta = _bpAvg(d.map(function(x){ return x.trackCorrect ? 1 : 0; })), msc = _bpAvg(d.filter(function(x){ return x.mem; }).map(ms));
+      bpnyReport(_bpAddTime({ level: _bpMax(d.filter(function(x){ return x.trackCorrect; }).map(function(x){ return x.trackLevel; })), levelLabel: "Top tracking level passed (together)",
+        level2: _bpMax(d.filter(function(x){ return x.mem && x.mem.passed; }).map(function(x){ return x.memLevel; })), level2Label: "Top memory level passed (together)",
+        accuracy: _bpPct(ta), accuracyLabel: "Tracking correct % (together)", accuracy2: _bpPct(msc), accuracy2Label: "Memory score % (together)",
+        extras: { dualRounds: d.length, baselineTrackingPct: _bpPct(_bpAvg(bt.map(function(x){ return x.trackCorrect ? 1 : 0; }))), baselineMemoryPct: _bpPct(_bpAvg(bm.map(ms))), finalTrackLevel: G.track.level, finalMemoryLevel: G.mem.level } }, d.filter(function(x){ return x.trackCorrect && x.answerRt !== null && x.answerRt !== undefined; }).map(function(x){ return x.answerRt; }), "answer", 1000));
+    }catch(e){}
+  }
+
+  /* ================= SETTINGS (edit these while refining the drill) ================= */
+  var CFG = {
+    ROUND_SECONDS: 30,
+    HIGHLIGHT_SECONDS: 3,
+    BALLS: 6,
+    ROUNDS_DUAL: 6,
+    BASELINE_EACH: 1,
+    SLOW_AFTER_MISSES: 2,       // applies to BOTH ladders
+    TRACK: {
+      START_LEVEL: 1, MIN: 1, MAX: 15,
+      BASE_SPEED: 0.26,         // level 1, in playfield-heights per second
+      GROWTH: 1.25,             // each level this much faster
+      TURN_MIN: 1.5, TURN_MAX: 4
+    },
+    CODE: { PREVIEW_EXTRA: 4 },   // extra seconds to study a freshly changed code before a round
+    MEM: {
+      START_LEVEL: 1, MIN: 1, MAX: 7,
+      LEVELS: [                 // difficulty ladder: n-back, seconds between items, and what the items look/sound like
+        { n: 1, interval: 3.0, forms: ["num"] },
+        { n: 2, interval: 3.0, forms: ["num"] },
+        { n: 2, interval: 3.0, forms: ["num", "let"] },
+        { n: 2, interval: 2.5, forms: ["num", "let"] },
+        { n: 2, interval: 2.5, forms: ["num", "let", "col"] },
+        { n: 3, interval: 3.0, forms: ["num", "let", "col"] },
+        { n: 3, interval: 2.5, forms: ["num", "let", "col"] }
+      ],
+      TARGET_RATE: 0.33,        // share of scored items that are true matches
+      MIN_TARGETS: 3,           // every round has at least this many true matches
+      PASS_BALANCED_ACC: 0.75,  // (hit rate + correct-rejection rate) / 2 needed to pass
+      LATE_ATTRIBUTION_MS: 250, // a press this soon after a new item is credited to the previous item
+      COLORS: [                 // the four colours of the code
+        { name: "Green",  hex: "#3ddc84" }, { name: "Pink",   hex: "#ff6fb5" }, { name: "Blue",   hex: "#4a7dff" }, { name: "Red",    hex: "#ff4d4d" }
+      ]
+    }
+  };
+  /* ================================================================================== */
+
+  var D = 0.70711;
+  var DIRS = [[0,-1],[0,1],[-1,0],[1,0],[D,-D],[D,D],[-D,-D],[-D,D]];
+  var TYPE_LABEL = { track: "Tracking only", memory: "Memory only", dual: "Dual task" };
+
+  var stage = document.getElementById("stage");
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1;
+  var PAD_X = 16, PAD_TOP = 94, PAD_BOTTOM = 92;
+  var pf = { x:0, y:0, w:0, h:0 };
+  var R = 20;
+
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function shuffle(arr){
+    for(var i = arr.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function pct(x){ return x === null ? "–" : Math.round(x * 100) + "%"; }
+
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+    pf.x = PAD_X; pf.y = PAD_TOP; pf.w = Math.max(50, W - PAD_X * 2); pf.h = Math.max(50, H - PAD_TOP - PAD_BOTTOM);
+    R = Math.max(13, Math.min(30, Math.min(pf.w, pf.h) * 0.062));
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize);
+  resize();
+
+  /* ================= speech ================= */
+  var hasVoice = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  function speakLetter(letter, onStart){
+    if(!hasVoice) return;
+    var u = new SpeechSynthesisUtterance(letter);
+    u.rate = 1.0; u.volume = 1; u.lang = "en-US";
+    if(onStart) u.onstart = onStart;
+    window.speechSynthesis.speak(u);
+  }
+
+  /* ================= game state ================= */
+  var G = {
+    phase: "idle",         // idle | ready | run | answer | feedback | summary
+    plan: [], roundIdx: -1, type: null,
+    balls: [], target: 0, picked: -1, lastTrackCorrect: false,
+    phaseTime: 0, runTime: 0, answerStart: 0,
+    track: { level: 1, consec: 0 }, mem: { level: 2, consec: 0 },
+    memRun: null, lastMem: null,
+    results: [], roundSeconds: 30, delivery: "voice", formsOverride: null, showCode: true, readyDur: 3
+  };
+
+  function speedMult(level){ return Math.pow(CFG.TRACK.GROWTH, level - 1); }
+  function memCfg(level){ return CFG.MEM.LEVELS[level - 1]; }
+  var FORM_NAME = { num: "numbers", let: "letters", col: "colours" };
+  function formsFor(m){ return G.formsOverride || m.forms; }
+  function formsLabel(m){ return formsFor(m).map(function(f){ return FORM_NAME[f]; }).join(" + "); }
+  function memLabel(level){ var m = memCfg(level); return m.n + "-back, " + m.interval.toFixed(1) + " s, " + formsLabel(m); }
+  function pos(b){ return { x: pf.x + R + b.u * (pf.w - 2 * R), y: pf.y + R + b.v * (pf.h - 2 * R) }; }
+
+  /* ================= the code: colour <-> number <-> letter ================= */
+  var CODE = { num: [1, 2, 3, 4], let: ["A", "B", "C", "D"], mode: "fixed" };
+  function newCode(random){
+    var a = [0, 1, 2, 3], b = [0, 1, 2, 3];
+    if(random){ shuffle(a); shuffle(b); }
+    CODE.num = a.map(function(x){ return x + 1; }); CODE.let = b.map(function(x){ return "ABCD".charAt(x); });
+  }
+  function codeKey(){ return CODE.num.join("") + CODE.let.join(""); }
+  function symOf(ci, form){ return form === "num" ? String(CODE.num[ci]) : (form === "let" ? CODE.let[ci] : null); }
+  var NUM_WORD = ["one", "two", "three", "four"], LET_WORD = ["ay", "bee", "see", "dee"];   // spelled out so speech engines read them as letters, not words
+  function spokenFor(ci, form){
+    if(form === "num") return NUM_WORD[CODE.num[ci] - 1];
+    if(form === "let") return LET_WORD["ABCD".indexOf(CODE.let[ci])];
+    return CFG.MEM.COLORS[ci].name.toLowerCase();
+  }
+  function showCard(card, ci, form){
+    var c = CFG.MEM.COLORS[ci];
+    card.textContent = form === "col" ? c.name : symOf(ci, form);
+    card.style.background = form === "col" ? c.hex : ""; card.style.color = form === "col" ? "#10131a" : ""; card.style.fontSize = form === "col" ? "13px" : "";
+  }
+  function renderCodeCard(){
+    $("codeCard").innerHTML = CFG.MEM.COLORS.map(function(c, i){
+      return "<div class='cc'><i style='background:" + c.hex + "'></i><b>" + c.name + "</b> = " + CODE.num[i] + " = " + CODE.let[i] + "</div>";
+    }).join("");
+  }
+  function drawLegend(){
+    var n = CFG.MEM.COLORS.length, cw = 118, gap = 10, total = n * cw + (n - 1) * gap, x0 = (W - total) / 2, y = 58, h = 28;
+    CFG.MEM.COLORS.forEach(function(c, i){
+      var x = x0 + i * (cw + gap);
+      ctx.fillStyle = "#141821"; ctx.strokeStyle = "#262c38"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, cw, h, 7) : ctx.rect(x, y, cw, h); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.hex; ctx.fillRect(x + 7, y + 7, 14, 14);
+      ctx.fillStyle = "#e9ecf1"; ctx.font = "600 14px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(CODE.num[i] + "  ·  " + CODE.let[i], x + 30, y + h / 2 + 1);
+    });
+  }
+
+  function setupBalls(){
+    var balls = [], tries = 0;
+    while(balls.length < CFG.BALLS && tries < 600){
+      tries++;
+      var b = { u: Math.random(), v: Math.random(), d: DIRS[Math.floor(Math.random() * DIRS.length)], next: 0, num: 0 };
+      var p = pos(b), ok = true;
+      for(var i = 0; i < balls.length; i++){
+        var q = pos(balls[i]);
+        if(Math.hypot(p.x - q.x, p.y - q.y) < R * 3.2){ ok = false; break; }
+      }
+      if(ok) balls.push(b);
+    }
+    while(balls.length < CFG.BALLS){ balls.push({ u: Math.random(), v: Math.random(), d: DIRS[0], next: 0, num: 0 }); }
+    G.balls = balls;
+    G.target = Math.floor(Math.random() * CFG.BALLS);
+    G.picked = -1;
+  }
+
+  /* ================= HUD / messages ================= */
+  function setHud(){
+    var type = G.type, idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = (G.roundIdx >= 0 && !idle) ? (G.roundIdx + 1) + " <small>/ " + G.plan.length + " · " + TYPE_LABEL[type] + "</small>" : "–";
+    $("hTrack").innerHTML = idle ? "–" : "Lv " + G.track.level + " <small>(×" + speedMult(G.track.level).toFixed(2) + ") · " + G.track.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hMem").innerHTML = idle ? "–" : "Lv " + G.mem.level + " <small>" + memLabel(G.mem.level) + " · " + G.mem.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hTrackItem").style.opacity = (type === "memory") ? 0.4 : 1;
+    $("hMemItem").style.opacity = (type === "track") ? 0.4 : 1;
+    var time = "–";
+    if(G.phase === "ready") time = "get ready";
+    else if(G.phase === "run") time = Math.max(0, G.roundSeconds - G.runTime).toFixed(1) + "s";
+    else if(G.phase === "answer" || G.phase === "feedback") time = "stopped";
+    $("hTime").textContent = time;
+  }
+  var msgAction = null;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var btn = $("msgBtn");
+    if(btnText){ btn.hidden = false; btn.textContent = btnText; msgAction = action; setTimeout(function(){ btn.focus(); }, 0); }
+    else { btn.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(msgAction) msgAction(); });
+
+  /* ================= flow ================= */
+  function buildPlan(base){
+    var p = [], i;
+    for(i = 0; i < base; i++) p.push("track");
+    for(i = 0; i < base; i++) p.push("memory");
+    for(i = 0; i < CFG.ROUNDS_DUAL; i++) p.push("dual");
+    return p;
+  }
+  function startGame(){
+    G.roundSeconds = parseInt($("optSeconds").value, 10) || CFG.ROUND_SECONDS;
+    G.delivery = $("optDelivery").value;
+    if(!hasVoice) G.delivery = "screen";
+    G.track = { level: parseInt($("optTrackLevel").value, 10), consec: 0 };
+    G.mem = { level: parseInt($("optMemLevel").value, 10), consec: 0 };
+    G.plan = buildPlan(parseInt($("optBase").value, 10) || 1);
+    G.roundIdx = -1; G.results = [];
+    CODE.mode = $("optCode").value; G.showCode = ($("optShow").value === "show");
+    G.formsOverride = ({ follow: null, num: ["num"], let: ["let"], col: ["col"], mix: ["num", "let", "col"] })[$("optForms").value] || null;
+    $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    G.roundIdx++;
+    if(G.roundIdx >= G.plan.length){ showSummary(); return; }
+    beginRound();
+  }
+  function beginRound(){
+    G.type = G.plan[G.roundIdx];
+    setupBalls();
+    var recoded = false;
+    if(CODE.mode === "round" && G.roundIdx > 0 && G.type !== "track"){
+      var before = codeKey(); do{ newCode(true); } while(codeKey() === before);
+      recoded = true;
+    }
+    G.readyDur = CFG.HIGHLIGHT_SECONDS + (recoded ? CFG.CODE.PREVIEW_EXTRA : 0);
+    G.phase = "ready"; G.phaseTime = 0; G.runTime = 0; G.memRun = null; G.lastMem = null;
+    $("matchBtn").hidden = true; $("memCard").hidden = true;
+    var m = memCfg(G.mem.level), msg;
+    if(G.type === "track") msg = "Tracking only. Watch the gold ball. It will look like the others once they start moving.";
+    else if(G.type === "memory") msg = "Memory only. The balls stay still. Listen to the items and press SPACE when the colour behind the item matches the one " + m.n + " back (" + m.interval.toFixed(1) + " s apart).";
+    else msg = "Dual task. Watch the gold ball, then track it while you listen: press SPACE when the colour behind the item matches the one " + m.n + " back (" + m.interval.toFixed(1) + " s apart).";
+    if(recoded) msg = "NEW CODE this round (see the strip above). " + msg;
+    setMsg(msg, "", null);
+    setHud();
+  }
+
+  function initMemRun(){
+    var lv = memCfg(G.mem.level), n = lv.n;
+    var items = Math.max(n + 6, Math.floor(G.roundSeconds / lv.interval + 1e-6));
+    var interval = G.roundSeconds / items;
+    var eligible = [], i;
+    for(i = n; i < items; i++) eligible.push(i);
+    var tcount = Math.max(CFG.MEM.MIN_TARGETS, Math.min(eligible.length - 2, Math.round(eligible.length * CFG.MEM.TARGET_RATE)));
+    var tset = shuffle(eligible.slice()).slice(0, tcount);
+    var isTarget = [], seq = [];
+    for(i = 0; i < items; i++) isTarget.push(false);
+    tset.forEach(function(k){ isTarget[k] = true; });
+    var fs = formsFor(lv), forms = [];
+    for(i = 0; i < items; i++){
+      if(i < n || !isTarget[i]){
+        var c;
+        do{ c = Math.floor(Math.random() * 4); } while(i >= n && c === seq[i - n]);
+        seq.push(c);
+      } else {
+        seq.push(seq[i - n]);
+      }
+      var f = fs[Math.floor(Math.random() * fs.length)];
+      if(fs.length > 1 && i >= n && isTarget[i]){      // a true match arrives in a different form from its partner
+        var oth = fs.filter(function(x){ return x !== forms[i - n]; }); f = oth[Math.floor(Math.random() * oth.length)];
+      }
+      forms.push(f);
+    }
+    G.memRun = {
+      n: n, interval: interval, items: items, seq: seq, forms: forms, isTarget: isTarget,
+      onset: new Array(items).fill(null), resp: new Array(items).fill(null), nextIdx: 0, level: G.mem.level
+    };
+  }
+
+  function beginRun(){
+    G.phase = "run"; G.runTime = 0;
+    G.balls.forEach(function(b){ b.next = rand(CFG.TRACK.TURN_MIN, CFG.TRACK.TURN_MAX); });
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    var hasMem = (G.type !== "track");
+    if(hasMem){ initMemRun(); $("matchBtn").hidden = false; }
+    var n = hasMem ? G.memRun.n : 0, msg;
+    if(G.type === "track") msg = "Keep tracking the ball you saw highlighted.";
+    else if(G.type === "memory") msg = "Press SPACE (or MATCH) when the colour behind the item matches the one " + n + " back. The first " + n + " item" + (n === 1 ? " is" : "s are") + " warm-up.";
+    else msg = "Keep tracking. Press SPACE (or MATCH) when the colour behind the item matches the one " + n + " back. The first " + n + " item" + (n === 1 ? " is" : "s are") + " warm-up.";
+    setMsg(msg, "", null);
+    $("memCard").hidden = true;
+  }
+
+  function triggerItem(i){
+    var mr = G.memRun, ci = mr.seq[i], form = mr.forms[i], letter = spokenFor(ci, form);
+    mr.onset[i] = performance.now();
+    if(G.delivery !== "screen"){
+      speakLetter(letter, function(){
+        if(G.memRun === mr && mr.onset[i] !== null && performance.now() - mr.onset[i] < 900) mr.onset[i] = performance.now();
+      });
+    }
+    if(G.delivery !== "voice"){
+      var card = $("memCard"); showCard(card, ci, form); card.hidden = false;
+      setTimeout(function(){ if(G.memRun === mr) card.textContent = ""; }, Math.min(900, mr.interval * 600));
+    }
+  }
+
+  function onPress(){
+    if(G.phase !== "run" || G.type === "track" || !G.memRun) return;
+    var mr = G.memRun, t = performance.now();
+    var cur = mr.nextIdx - 1;
+    if(cur < 0) return;
+    var idx = cur;
+    if(cur >= 1 && mr.onset[cur] !== null && (t - mr.onset[cur]) < CFG.MEM.LATE_ATTRIBUTION_MS && !mr.resp[cur - 1]) idx = cur - 1;
+    var b = $("matchBtn"); b.classList.add("pressed"); setTimeout(function(){ b.classList.remove("pressed"); }, 140);
+    if(idx < mr.n) return;                 // warm-up letters are not scored
+    if(mr.resp[idx]) return;               // only the first press per letter counts
+    mr.resp[idx] = { t: t, rt: t - mr.onset[idx] };
+  }
+
+  function scoreMemory(){
+    var mr = G.memRun, hits = 0, misses = 0, fas = 0, crs = 0, rts = [], items = [];
+    for(var i = mr.n; i < mr.items; i++){
+      var pressed = !!mr.resp[i];
+      items.push({ form: mr.forms[i], kind: mr.forms[i] !== mr.forms[i - 1] ? "switch" : "repeat", ok: (mr.isTarget[i] && pressed) || (!mr.isTarget[i] && !pressed) });
+      if(mr.isTarget[i] && pressed){ hits++; rts.push(mr.resp[i].rt); }
+      else if(mr.isTarget[i]) misses++;
+      else if(pressed) fas++;
+      else crs++;
+    }
+    var targets = hits + misses, nons = fas + crs;
+    var hitRate = targets ? hits / targets : 0, crRate = nons ? crs / nons : 1;
+    var bal = (hitRate + crRate) / 2;
+    return {
+      level: mr.level, n: mr.n, interval: mr.interval, items: mr.items,
+      hits: hits, misses: misses, fas: fas, crs: crs, targets: targets,
+      itemStats: items, hitRate: hitRate, crRate: crRate, bal: bal, rt: rts.length ? mean(rts) : null,
+      passed: bal >= CFG.MEM.PASS_BALANCED_ACC
+    };
+  }
+
+  function endRun(){
+    if(hasVoice) window.speechSynthesis.cancel();
+    $("matchBtn").hidden = true; $("memCard").hidden = true;
+    if(G.type !== "track") G.lastMem = scoreMemory();
+    if(G.type === "memory"){ finalizeRound(null, null); return; }
+    G.phase = "answer";
+    var nums = shuffle([1,2,3,4,5,6].slice(0, CFG.BALLS));
+    G.balls.forEach(function(b, i){ b.num = nums[i]; });
+    G.answerStart = performance.now();
+    setMsg("Which ball was the target? Click it.", "", null);
+    setHud();
+  }
+  function pick(i){
+    if(G.phase !== "answer") return;
+    var rt = (performance.now() - G.answerStart) / 1000;
+    G.picked = i;
+    finalizeRound(i === G.target, rt);
+  }
+
+  function ladderStep(L, ok, min, max){
+    var before = L.level;
+    if(ok){ L.consec = 0; L.level = Math.min(max, L.level + 1); return { dir: L.level > before ? "up" : "top", after: L.level }; }
+    L.consec++;
+    if(L.consec >= CFG.SLOW_AFTER_MISSES){ L.level = Math.max(min, L.level - 1); L.consec = 0; return { dir: L.level < before ? "down" : "floor", after: L.level }; }
+    return { dir: "same", after: L.level };
+  }
+
+  function finalizeRound(trackCorrect, answerRt){
+    var rec = { idx: G.roundIdx + 1, type: G.type, trackLevel: G.track.level, trackCorrect: trackCorrect, answerRt: answerRt,
+                memLevel: G.mem.level, mem: G.lastMem };
+    var lines = [], oks = [];
+    if(trackCorrect !== null){
+      var s = ladderStep(G.track, trackCorrect, CFG.TRACK.MIN, CFG.TRACK.MAX);
+      oks.push(trackCorrect);
+      if(trackCorrect) lines.push(s.dir === "up" ? "Tracking: correct. Speed goes up to level " + s.after + "." : "Tracking: correct. Already at the top speed level.");
+      else if(s.dir === "same") lines.push("Tracking: wrong. Speed stays at level " + s.after + ". One more miss in a row slows it.");
+      else if(s.dir === "down") lines.push("Tracking: wrong twice in a row. Speed drops to level " + s.after + ".");
+      else lines.push("Tracking: wrong twice in a row, but speed is already at the slowest level.");
+      G.lastTrackCorrect = trackCorrect;
+    }
+    if(G.lastMem){
+      var m = G.lastMem, ms = ladderStep(G.mem, m.passed, CFG.MEM.MIN, CFG.MEM.MAX);
+      oks.push(m.passed);
+      var detail = "caught " + m.hits + " of " + m.targets + " matches, " + m.fas + " false alarm" + (m.fas === 1 ? "" : "s") + " (score " + Math.round(m.bal * 100) + "%, needs " + Math.round(CFG.MEM.PASS_BALANCED_ACC * 100) + "%)";
+      if(m.passed) lines.push("Memory: " + detail + ". " + (ms.dir === "up" ? "Passed. Memory goes up to level " + ms.after + " (" + memLabel(ms.after) + ")." : "Passed. Already at the top memory level."));
+      else if(ms.dir === "same") lines.push("Memory: " + detail + ". Not passed. Stays at level " + ms.after + ". One more miss in a row lowers it.");
+      else if(ms.dir === "down") lines.push("Memory: " + detail + ". Missed twice in a row. Memory drops to level " + ms.after + " (" + memLabel(ms.after) + ").");
+      else lines.push("Memory: " + detail + ". Missed twice in a row, but already at the easiest memory level.");
+    }
+    G.results.push(rec);
+    G.phase = "feedback";
+    var allOk = oks.every(function(x){ return x; }), noneOk = oks.every(function(x){ return !x; });
+    var last = G.roundIdx + 1 >= G.plan.length;
+    setMsg(lines.join("\n"), allOk ? "good" : (noneOk ? "bad" : ""), last ? "See results" : "Next round", nextRound);
+    setHud();
+  }
+
+  /* ================= summary ================= */
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results;
+    var bT = res.filter(function(r){ return r.type === "track"; });
+    var bM = res.filter(function(r){ return r.type === "memory"; });
+    var dl = res.filter(function(r){ return r.type === "dual"; });
+
+    function trackPass(arr){ return mean(arr.map(function(r){ return r.trackCorrect ? 1 : 0; })); }
+    function memBal(arr){ return mean(arr.map(function(r){ return r.mem.bal; })); }
+    function memRt(arr){ return mean(arr.filter(function(r){ return r.mem.rt !== null; }).map(function(r){ return r.mem.rt; })); }
+    function sum(arr, key){ return arr.reduce(function(a, r){ return a + r.mem[key]; }, 0); }
+
+    var tBase = trackPass(bT), tDual = trackPass(dl);
+    var mBase = memBal(bM), mDual = memBal(dl);
+    var rBase = memRt(bM), rDual = memRt(dl);
+    var tLvBase = mean(bT.map(function(r){ return r.trackLevel; })), tLvDual = mean(dl.map(function(r){ return r.trackLevel; }));
+    var mLvBase = mean(bM.map(function(r){ return r.memLevel; })), mLvDual = mean(dl.map(function(r){ return r.memLevel; }));
+
+    function delta(a, b, unit, higherIsBetter){
+      if(a === null || b === null) return "<span class='na'>–</span>";
+      var d = b - a, good = higherIsBetter ? d >= 0 : d <= 0;
+      var txt = (d > 0 ? "+" : "") + (unit === "pp" ? Math.round(d * 100) + " pts" : unit === "ms" ? Math.round(d) + " ms" : d.toFixed(1));
+      return "<span class='delta " + (Math.abs(d) < 1e-9 ? "" : (good ? "good" : "bad")) + "'>" + txt + "</span>";
+    }
+    function ms(x){ return x === null ? "–" : Math.round(x) + " ms"; }
+    function lv(x){ return x === null ? "–" : x.toFixed(1); }
+
+    var rows = res.map(function(r){
+      var trk = r.trackCorrect === null ? "<span class='na'>–</span>" : "Lv " + r.trackLevel + " <span class='" + (r.trackCorrect ? "ok" : "no") + "'>" + (r.trackCorrect ? "correct" : "wrong") + "</span>";
+      var mem = r.mem ? "Lv " + r.memLevel + " (" + r.mem.n + "-back, " + r.mem.interval.toFixed(1) + "s): " + Math.round(r.mem.bal * 100) + "% <span class='" + (r.mem.passed ? "ok" : "no") + "'>" + (r.mem.passed ? "pass" : "miss") + "</span> · " + r.mem.hits + "/" + r.mem.targets + " hits, " + r.mem.fas + " FA" : "<span class='na'>–</span>";
+      return "<tr><td>" + r.idx + "</td><td>" + TYPE_LABEL[r.type] + "</td><td>" + trk + "</td><td>" + mem + "</td></tr>";
+    }).join("");
+
+    $("endCard").innerHTML =
+      "<h2>Drill complete</h2>" +
+      "<div class='twocol'>" +
+        "<div class='box'><h3>Tracking</h3>" +
+          "<div class='kv'><span>Tracking-only rounds correct</span><span>" + bT.filter(function(r){ return r.trackCorrect; }).length + " / " + bT.length + "</span></div>" +
+          "<div class='kv'><span>Dual-task rounds correct</span><span>" + dl.filter(function(r){ return r.trackCorrect; }).length + " / " + dl.length + "</span></div>" +
+          "<div class='kv'><span>Avg speed level, tracking-only</span><span>" + lv(tLvBase) + "</span></div>" +
+          "<div class='kv'><span>Avg speed level, dual task</span><span>" + lv(tLvDual) + "</span></div>" +
+          "<div class='kv'><span>Final speed level</span><span>" + G.track.level + "</span></div>" +
+        "</div>" +
+        "<div class='box'><h3>Memory</h3>" +
+          "<div class='kv'><span>Score, memory-only (avg)</span><span>" + pct(mBase) + "</span></div>" +
+          "<div class='kv'><span>Score, dual task (avg)</span><span>" + pct(mDual) + "</span></div>" +
+          "<div class='kv'><span>Dual-task hits / false alarms</span><span>" + sum(dl, "hits") + " of " + sum(dl, "targets") + " / " + sum(dl, "fas") + "</span></div>" +
+          "<div class='kv'><span>Avg memory level, memory-only / dual</span><span>" + lv(mLvBase) + " / " + lv(mLvDual) + "</span></div>" +
+          "<div class='kv'><span>Final memory level</span><span>" + G.mem.level + " (" + memLabel(G.mem.level) + ")</span></div>" +
+        "</div>" +
+      "</div>" +
+      "<h3>Dual-task cost (dual rounds compared with each skill alone)</h3>" +
+      "<div class='box'>" +
+        "<div class='kv'><span>Tracking accuracy: " + pct(tBase) + " alone → " + pct(tDual) + " dual</span><span>" + delta(tBase, tDual, "pp", true) + "</span></div>" +
+        "<div class='kv'><span>Memory score: " + pct(mBase) + " alone → " + pct(mDual) + " dual</span><span>" + delta(mBase, mDual, "pp", true) + "</span></div>" +
+        "<div class='kv'><span>Memory reaction time on hits: " + ms(rBase) + " alone → " + ms(rDual) + " dual</span><span>" + delta(rBase, rDual, "ms", false) + "</span></div>" +
+        "<div class='kv'><span>Tracking level: " + lv(tLvBase) + " alone → " + lv(tLvDual) + " dual</span><span>" + delta(tLvBase, tLvDual, "lv", true) + "</span></div>" +
+        "<div class='kv'><span>Memory level: " + lv(mLvBase) + " alone → " + lv(mLvDual) + " dual</span><span>" + delta(mLvBase, mLvDual, "lv", true) + "</span></div>" +
+        "<p class='caveat'>Read this as a trend, not a precise measurement. Difficulty changes between rounds, and each baseline is only " + (bT.length || 1) + " round" + ((bT.length || 1) === 1 ? "" : "s") + " per skill, so one lucky or unlucky round can swing it. Use 2 baseline rounds per skill for steadier numbers. A drop in level or accuracy during dual rounds is the cost of splitting attention.</p>" +
+      "</div>" +
+      codeBox(res) + "<h3>Round by round</h3>" +
+      "<table><thead><tr><th>#</th><th>Type</th><th>Tracking</th><th>Memory</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row' style='margin-top:6px'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = ["Tracker + Colour Code N-Back",
+        "Tracking accuracy: " + pct(tBase) + " alone, " + pct(tDual) + " dual",
+        "Memory score: " + pct(mBase) + " alone, " + pct(mDual) + " dual",
+        "Memory RT on hits: " + ms(rBase) + " alone, " + ms(rDual) + " dual"];
+      res.forEach(function(r){
+        lines.push("Round " + r.idx + " (" + TYPE_LABEL[r.type] + "): " +
+          (r.trackCorrect === null ? "" : "tracking lv" + r.trackLevel + " " + (r.trackCorrect ? "correct" : "wrong") + "; ") +
+          (r.mem ? "memory lv" + r.memLevel + " " + Math.round(r.mem.bal * 100) + "% (" + r.mem.hits + "/" + r.mem.targets + " hits, " + r.mem.fas + " FA)" : ""));
+      });
+      var btn = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")); btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy results"; }, 1400); }catch(e){}
+    });
+  }
+  function showStart(){
+    if(hasVoice) window.speechSynthesis.cancel();
+    G.phase = "idle"; G.roundIdx = -1; G.type = null; G.memRun = null;
+    $("matchBtn").hidden = true; $("memCard").hidden = true;
+    setupBalls(); setMsg(null); setHud(); updatePlanText();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= simulation ================= */
+  function moveBalls(dt){
+    var speedPx = CFG.TRACK.BASE_SPEED * Math.min(pf.w, pf.h) * speedMult(G.track.level);
+    var rw = pf.w - 2 * R, rh = pf.h - 2 * R;
+    G.balls.forEach(function(b){
+      b.u += b.d[0] * speedPx * dt / rw;
+      b.v += b.d[1] * speedPx * dt / rh;
+      if(b.u < 0){ b.u = 0; b.d = [Math.abs(b.d[0]), b.d[1]]; }
+      else if(b.u > 1){ b.u = 1; b.d = [-Math.abs(b.d[0]), b.d[1]]; }
+      if(b.v < 0){ b.v = 0; b.d = [b.d[0], Math.abs(b.d[1])]; }
+      else if(b.v > 1){ b.v = 1; b.d = [b.d[0], -Math.abs(b.d[1])]; }
+      if(G.runTime >= b.next){
+        var nd;
+        do{ nd = DIRS[Math.floor(Math.random() * DIRS.length)]; } while(nd === b.d);
+        b.d = nd;
+        b.next = G.runTime + rand(CFG.TRACK.TURN_MIN, CFG.TRACK.TURN_MAX);
+      }
+    });
+    for(var i = 0; i < G.balls.length; i++){
+      for(var j = i + 1; j < G.balls.length; j++){
+        var a = G.balls[i], c = G.balls[j];
+        var pa = pos(a), pc = pos(c);
+        var dx = pc.x - pa.x, dy = pc.y - pa.y, dist = Math.hypot(dx, dy);
+        if(dist < 2 * R){
+          var t = a.d; a.d = c.d; c.d = t;
+          var nx = 1, ny = 0;
+          if(dist > 0.001){ nx = dx / dist; ny = dy / dist; }
+          var push = (2 * R - dist) / 2 + 0.5;
+          a.u = Math.max(0, Math.min(1, a.u - nx * push / rw)); a.v = Math.max(0, Math.min(1, a.v - ny * push / rh));
+          c.u = Math.max(0, Math.min(1, c.u + nx * push / rw)); c.v = Math.max(0, Math.min(1, c.v + ny * push / rh));
+        }
+      }
+    }
+  }
+
+  function update(dt){
+    if(G.phase === "ready"){
+      G.phaseTime += dt;
+      if(G.phaseTime >= G.readyDur) beginRun();
+      setHud();
+      return;
+    }
+    if(G.phase !== "run") return;
+    G.runTime += dt;
+    if(G.type !== "memory") moveBalls(dt);
+    if(G.type !== "track" && G.memRun){
+      var mr = G.memRun;
+      while(mr.nextIdx < mr.items && G.runTime >= mr.nextIdx * mr.interval){ triggerItem(mr.nextIdx); mr.nextIdx++; }
+    }
+    if(G.runTime >= G.roundSeconds) endRun();
+    setHud();
+  }
+
+  /* ================= drawing ================= */
+  function ball(x, y, kind){
+    var g = ctx.createRadialGradient(x - R * 0.32, y - R * 0.32, R * 0.1, x, y, R);
+    if(kind === "gold"){ g.addColorStop(0, "#ffe08a"); g.addColorStop(1, "#d99a12"); }
+    else if(kind === "dim"){ g.addColorStop(0, "#9aa2b0"); g.addColorStop(1, "#6a7281"); }
+    else { g.addColorStop(0, "#f2f4f8"); g.addColorStop(1, "#aab2c0"); }
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  }
+  function ring(x, y, rad, color, width){
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.stroke();
+  }
+  function tag(x, y, text, color){
+    ctx.fillStyle = color; ctx.font = "600 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(text, x, y);
+  }
+  function draw(now){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0f1218"; ctx.fillRect(pf.x, pf.y, pf.w, pf.h);
+    ctx.strokeStyle = "#232a36"; ctx.lineWidth = 1; ctx.strokeRect(pf.x + 0.5, pf.y + 0.5, pf.w - 1, pf.h - 1);
+    if(G.phase === "ready" || G.phase === "idle" || (G.phase === "run" && G.showCode)) drawLegend();
+
+    var showNums = false;     // ball numbers are off here: they would clash with the code numbers; balls are picked by clicking
+    var highlight = (G.phase === "ready" && G.type !== "memory");
+    G.balls.forEach(function(b, i){
+      var p = pos(b);
+      var kind = (highlight && i === G.target) ? "gold" : ((G.phase === "idle" || G.type === "memory") ? "dim" : "plain");
+      ball(p.x, p.y, kind);
+      if(showNums){
+        ctx.fillStyle = "#10131a"; ctx.font = "700 " + Math.round(R * 0.95) + "px system-ui, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(b.num), p.x, p.y + 1);
+      }
+    });
+    if(highlight){
+      var tp = pos(G.balls[G.target]);
+      var pulse = 0.5 + 0.5 * Math.sin(now / 180);
+      ring(tp.x, tp.y, R + 7 + 3 * pulse, "rgba(243,182,45," + (0.55 + 0.4 * pulse).toFixed(2) + ")", 3);
+    }
+    if(G.phase === "feedback" && G.type !== "memory"){
+      var t = pos(G.balls[G.target]);
+      ring(t.x, t.y, R + 7, "#f3b62d", 3);
+      tag(t.x, t.y - R - 14, G.lastTrackCorrect ? "TARGET (your pick)" : "TARGET", "#f3b62d");
+      if(!G.lastTrackCorrect && G.picked >= 0){
+        var w = pos(G.balls[G.picked]);
+        ring(w.x, w.y, R + 7, "#e8604c", 3);
+        tag(w.x, w.y - R - 14, "YOUR PICK", "#e8604c");
+      }
+    }
+    canvas.style.cursor = (G.phase === "answer") ? "pointer" : "default";
+  }
+
+  var last = performance.now();
+  function loop(ts){
+    var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+    update(dt);
+    draw(ts);
+    requestAnimationFrame(loop);
+  }
+
+  /* ================= input ================= */
+  canvas.addEventListener("pointerdown", function(ev){
+    if(G.phase !== "answer") return;
+    var r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    var best = -1, bestD = Infinity;
+    G.balls.forEach(function(b, i){
+      var p = pos(b), d = Math.hypot(x - p.x, y - p.y);
+      if(d < bestD){ bestD = d; best = i; }
+    });
+    if(best >= 0 && bestD <= R + 14) pick(best);
+  });
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "run" && G.type !== "track" && (ev.code === "Space" || ev.key === " ")){
+      ev.preventDefault();
+      if(!ev.repeat) onPress();
+      return;
+    }
+  });
+  document.addEventListener("keyup", function(ev){
+    if(G.phase === "run" && (ev.code === "Space" || ev.key === " ")) ev.preventDefault();
+  });
+  $("matchBtn").addEventListener("pointerdown", function(ev){ ev.preventDefault(); onPress(); });
+
+  /* ================= wiring ================= */
+  function fillSelects(){
+    var tl = $("optTrackLevel"), ml = $("optMemLevel"), i, o;
+    for(i = 1; i <= 10; i++){ o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + " (×" + speedMult(i).toFixed(2) + ")"; tl.appendChild(o); }
+    tl.value = CFG.TRACK.START_LEVEL;
+    for(i = 1; i <= CFG.MEM.MAX; i++){ o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + ": " + memLabel(i); ml.appendChild(o); }
+    ml.value = CFG.MEM.START_LEVEL;
+  }
+  /* ================= code practice ================= */
+  var PR = null;
+  function startPractice(){
+    var prompts = []; for(var i = 0; i < 4; i++){ prompts.push({ ci: i, form: "num" }); prompts.push({ ci: i, form: "let" }); }
+    PR = { list: shuffle(prompts), idx: 0, right: 0 };
+    $("startOverlay").hidden = true; $("practiceOverlay").hidden = false; practiceStep();
+  }
+  function practiceStep(){
+    var card = $("practiceCard");
+    if(PR.idx >= PR.list.length){
+      card.innerHTML = "<h2>Code practice</h2><p>" + PR.right + " of " + PR.list.length + " right.</p><div class='codecard'>" + $("codeCard").innerHTML + "</div><div class='rcActions'><button class='btn ghost' id='prAgain'>Practise again</button><button class='btn' id='prBack'>Back</button></div>";
+      $("prAgain").addEventListener("click", startPractice);
+      $("prBack").addEventListener("click", function(){ $("practiceOverlay").hidden = true; $("startOverlay").hidden = false; });
+      return;
+    }
+    var q = PR.list[PR.idx];
+    card.innerHTML = "<h2>Code practice (" + (PR.idx + 1) + " / " + PR.list.length + ")</h2><p>Which colour does this stand for?</p><div class='bigsym'>" + symOf(q.ci, q.form) + "</div><div class='swatches' id='prSw'></div><div class='small' id='prFb'>&nbsp;</div>";
+    CFG.MEM.COLORS.forEach(function(c, ci){
+      var b = document.createElement("button"); b.className = "swbtn"; b.type = "button";
+      b.innerHTML = "<span class='dot' style='background:" + c.hex + "'></span>" + c.name;
+      b.addEventListener("click", function(){
+        var ok = (ci === q.ci); if(ok) PR.right++;
+        $("prFb").textContent = ok ? "Right." : "Not quite: " + symOf(q.ci, q.form) + " is " + CFG.MEM.COLORS[q.ci].name + ".";
+        $("prFb").style.color = ok ? "#3ecf8e" : "#e8604c";
+        var all = $("prSw").children; for(var k = 0; k < all.length; k++) all[k].disabled = true;
+        PR.idx++; setTimeout(practiceStep, ok ? 500 : 1300);
+      });
+      $("prSw").appendChild(b);
+    });
+  }
+  function refillMemLevels(){
+    var ml = $("optMemLevel"), cur = ml.value || CFG.MEM.START_LEVEL; ml.innerHTML = "";
+    for(var i = 1; i <= CFG.MEM.MAX; i++){ var o = document.createElement("option"); o.value = i; o.textContent = "Level " + i + ": " + memLabel(i); ml.appendChild(o); }
+    ml.value = cur;
+  }
+  function codeBox(res){
+    var its = []; res.forEach(function(r){ if(r.mem && r.mem.itemStats) r.mem.itemStats.forEach(function(x){ its.push(x); }); });
+    function ok(a){ return a.filter(function(x){ return x.ok; }).length; }
+    function cell(a){ return a.length ? pct(ok(a) / a.length) + " (" + ok(a) + "/" + a.length + ")" : "–"; }
+    var sw = its.filter(function(x){ return x.kind === "switch"; }), rp = its.filter(function(x){ return x.kind === "repeat"; });
+    var f = function(k){ return its.filter(function(x){ return x.form === k; }); };
+    var diff = (sw.length && rp.length) ? Math.round((ok(sw) / sw.length - ok(rp) / rp.length) * 100) : null;
+    return "<h3>Code layer</h3><div class='box'>" +
+      "<div class='kv'><span>Right after a change of code (e.g. number then letter)</span><span>" + cell(sw) + "</span></div>" +
+      "<div class='kv'><span>Right when the code stayed the same</span><span>" + cell(rp) + "</span></div>" +
+      "<div class='kv'><span>Switch effect (change minus same)</span><span>" + (diff === null ? "–" : (diff > 0 ? "+" : "") + diff + " pts") + "</span></div>" +
+      "<div class='kv'><span>Right when flashed as numbers / letters / colours</span><span>" + cell(f("num")) + " / " + cell(f("let")) + " / " + cell(f("col")) + "</span></div>" +
+      "<p class='caveat'>These counts are small, so treat them as a rough pattern. The switch effect only appears on levels that mix codes. A lower score after a change of code than after a repeat is what a switching cost would look like; this drill does not prove it measures cognitive flexibility. Each item is counted by whether its colour was recalled correctly.</p></div>";
+  }
+  function updatePlanText(){
+    var b = parseInt($("optBase").value, 10) || 1;
+    var total = b * 2 + CFG.ROUNDS_DUAL;
+    $("planText").textContent = "Round plan: " + b + " tracking-only, " + b + " memory-only, then " + CFG.ROUNDS_DUAL + " dual-task rounds (" + total + " rounds in total).";
+  }
+  fillSelects(); updatePlanText();
+  $("optCode").addEventListener("change", function(){ CODE.mode = $("optCode").value; newCode(CODE.mode !== "fixed"); renderCodeCard(); });
+  $("optForms").addEventListener("change", function(){
+    G.formsOverride = ({ follow: null, num: ["num"], let: ["let"], col: ["col"], mix: ["num", "let", "col"] })[$("optForms").value] || null; refillMemLevels();
+  });
+  $("practiceBtn").addEventListener("click", startPractice);
+  renderCodeCard();
+  $("optBase").addEventListener("change", updatePlanText);
+
+  if(!hasVoice){
+    $("voiceStatus").textContent = "Speech isn't available in this browser, so the items will show on screen instead.";
+    $("optDelivery").value = "screen"; $("optDelivery").disabled = true; $("testSound").disabled = true;
+  } else {
+    $("voiceStatus").textContent = "Press to check you can hear numbers, letters and colour names.";
+  }
+  $("testSound").addEventListener("click", function(){
+    ["one", "bee", "dee", "green"].forEach(function(l, i){ setTimeout(function(){ speakLetter(l); }, i * 900); });
+  });
+
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){
+    if(document.fullscreenElement) document.exitFullscreen();
+    else if(stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+
+  setupBalls(); setHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stop and Go: Response Inhibition (prototype)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --accent:#2f86ff; --good:#46c37b; --bad:#e8604c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600} .hud small{color:var(--muted)}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  canvas{display:block;width:100%;aspect-ratio:16/9;max-height:62vh;touch-action:manipulation}
+  .msgbar{min-height:84px;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;background:#0f1218;border-top:1px solid var(--line)}
+  .msgbar .txt{font-size:16px;line-height:1.4;white-space:pre-line;text-align:center;max-width:760px}
+  .txt.good{color:var(--good)} .txt.bad{color:var(--bad)}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.95);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden],.msgbar[hidden],button[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:640px;width:100%}
+  .card.wide{max-width:900px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .box{background:#11151d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .na{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:8px 0 4px;font-size:14px}
+  .legend i{display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px}
+  .foot{color:var(--muted);font-size:12px;margin:8px 2px 0}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Stop and Go <small style="color:var(--muted);font-weight:400">response inhibition prototype</small></h1>
+  <p class="sub">Press fast for GO shapes. Hold still for STOP shapes, including the ones that change at the last moment.</p>
+
+  <div class="hud">
+    <span>Round <b id="hRound">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>Trial <b id="hTrial">–</b></span>
+    <span>Rule <b id="hRule">–</b></span>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Stop and Go</h2>
+        <div class="legend">
+          <span><i style="background:#3ddc84;border-radius:50%"></i>Green circle = <b>GO</b>: press SPACE (or click) as fast as you can</span>
+          <span><i style="background:#ff4d4d"></i>Red square = <b>STOP</b>: do nothing</span>
+        </div>
+        <p>At higher levels a green circle sometimes <b>turns into a red square</b> after it appears. When that happens you must stop yourself, even though you already started to react. Shapes appear in different places, so keep your eyes on the cross in the middle and use your side vision.</p>
+        <p class="small">Prototype notes: the difficulty settings are my first guesses. Timing runs on the screen's refresh rate (about 16 ms steps), so reaction times are good for comparing a person with themselves, not for lab measurement. The shapes use red and green, so they will look different through red/blue 3D glasses. Use this one without them.</p>
+        <div class="grid">
+          <div>
+            <label for="optLevel">Starting level</label>
+            <select id="optLevel"></select>
+          </div>
+          <div>
+            <label for="optRounds">Rounds</label>
+            <select id="optRounds"><option value="4">4</option><option value="6" selected>6</option><option value="8">8</option></select>
+          </div>
+          <div>
+            <label for="optPos">Where shapes appear</label>
+            <select id="optPos"><option value="wide" selected>Around the screen (side vision)</option><option value="center">Center only</option></select>
+          </div>
+          <div>
+            <label for="optTrials">Trials per round</label>
+            <select id="optTrials"><option value="30">30 (shorter)</option><option value="40" selected>40</option></select>
+          </div>
+        </div>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Not a medical or diagnostic test. Treat results as training feedback only.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: "stop-and-go", payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  function bpnyHook(){
+    try{
+      var r = G.results, p = r.filter(function(x){ return x.passed; });
+      var go = r.reduce(function(a, x){ return a + x.go; }, 0), hits = r.reduce(function(a, x){ return a + x.hits; }, 0);
+      var st = r.reduce(function(a, x){ return a + x.stop; }, 0), wh = r.reduce(function(a, x){ return a + x.withheld; }, 0);
+      bpnyReport(_bpAddTime({ level: _bpMax(p.map(function(x){ return x.level; })), levelLabel: "Top level passed",
+        accuracy: _bpPct((go + st) ? (hits + wh) / (go + st) : null), accuracyLabel: "All trials right %",
+        extras: { endLevel: G.level, rounds: r.length, roundsPassed: p.length, goHitPct: _bpPct(go ? hits / go : null), stopHeldPct: _bpPct(st ? wh / st : null), avgGoReactionMs: (function(){ var a = []; r.forEach(function(x){ if(x.rt !== null && x.rt !== undefined) a.push(x.rt); }); var m = _bpAvg(a); return m === null ? null : Math.round(m); })(), earlyPresses: r.reduce(function(a, x){ return a + (x.early || 0); }, 0) } }, r.reduce(function(a, x){ return a.concat(x.rts || []); }, []), "reaction", 1));
+    }catch(e){}
+  }
+
+  /* ================= SETTINGS (edit these while refining the drill) ================= */
+  var CFG = {
+    TRIALS: 40,
+    ISI_MIN: 0.7, ISI_MAX: 1.3,    // blank time between shapes (seconds)
+    ANTICIPATION_MS: 100,          // a press sooner than this after a shape appears is treated as a guess ("early")
+    SLOW_AFTER_MISSES: 2,
+    PASS_GO_HIT: 0.85,             // must press on at least this share of GO shapes
+    PASS_WITHHELD: 0.75,           // and hold still on at least this share of STOP shapes
+    START_LEVEL: 1, MAX_LEVEL: 8,
+    LEVELS: [                      // pGo = share of GO shapes; window = seconds you have to press; pChange = share of STOP shapes that start green;
+                                   // delay = seconds a changing shape stays green before it turns into the red square
+      { pGo: 0.70, window: 1.5, pChange: 0,   delay: 0 },
+      { pGo: 0.75, window: 1.2, pChange: 0,   delay: 0 },
+      { pGo: 0.80, window: 1.0, pChange: 0,   delay: 0 },
+      { pGo: 0.75, window: 1.0, pChange: 0.5, delay: 0.10 },
+      { pGo: 0.80, window: 0.9, pChange: 0.5, delay: 0.10 },
+      { pGo: 0.80, window: 0.8, pChange: 1.0, delay: 0.12 },
+      { pGo: 0.85, window: 0.8, pChange: 1.0, delay: 0.15 },
+      { pGo: 0.85, window: 0.7, pChange: 1.0, delay: 0.15 }
+    ],
+    R_FRAC: 0.05                   // shape size as a share of the smaller screen side
+  };
+  /* ================================================================================== */
+
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function sd(a){ if(a.length < 2) return null; var m = mean(a); return Math.sqrt(a.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (a.length - 1)); }
+  function pct(x){ return x === null ? "–" : Math.round(x * 100) + "%"; }
+  function ms(x){ return x === null ? "–" : Math.round(x) + " ms"; }
+
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+
+  var G = { phase: "idle", level: 1, consec: 0, round: 0, rounds: 6, trials: 40, posMode: "wide",
+            list: [], tr: null, stat: null, results: [], flashUntil: 0, flashColor: "#e8604c" };
+  function lv(){ return CFG.LEVELS[G.level - 1]; }
+
+  /* ================= trial set-up ================= */
+  function buildTrials(level, n, posMode){
+    var c = CFG.LEVELS[level - 1];
+    var nNo = Math.round(n * (1 - c.pGo)), nCh = Math.round(nNo * c.pChange), nOn = nNo - nCh, nGo = n - nNo;
+    var types = [], i;
+    for(i = 0; i < nGo; i++) types.push("go");
+    for(i = 0; i < nOn; i++) types.push("nogo");
+    for(i = 0; i < nCh; i++) types.push("change");
+    var ok = false, tries = 0;
+    while(!ok && tries++ < 800){
+      shuffle(types); ok = true;
+      for(i = 0; i < 3 && i < n; i++){ if(types[i] !== "go") ok = false; }
+      var run = 0;
+      for(i = 0; i < n && ok; i++){ if(types[i] === "go") run = 0; else { run++; if(run > 2) ok = false; } }
+    }
+    return types.map(function(t){
+      var x = 0.5, y = 0.5;
+      if(posMode === "wide"){
+        do{ x = rand(0.08, 0.92); y = rand(0.14, 0.86); } while(Math.pow((x - 0.5) / 0.5, 2) + Math.pow((y - 0.5) / 0.5, 2) < 0.25);
+      }
+      return { type: t, x: x, y: y, isi: rand(CFG.ISI_MIN, CFG.ISI_MAX), outcome: null, rt: null };
+    });
+  }
+
+  /* ================= HUD / messages ================= */
+  function ruleText(){
+    var c = lv();
+    return "press for green circle" + (c.pChange > 0 ? "; stop if it changes" : "; don't press for red square") + " · " + c.window.toFixed(1) + " s window";
+  }
+  function setHud(){
+    var idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = idle ? "–" : G.round + " / " + G.rounds;
+    $("hLevel").innerHTML = idle ? "–" : G.level + " <small>· " + G.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hTrial").textContent = (G.phase === "run" && G.tr) ? (G.tr.i + 1) + " / " + G.list.length : "–";
+    $("hRule").textContent = idle ? "–" : ruleText();
+  }
+  var msgAction = null, msgShownAt = 0;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; msgAction = null; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var b = $("msgBtn"); msgShownAt = performance.now();
+    if(btnText){ b.hidden = false; b.textContent = btnText; msgAction = action; } else { b.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){
+    if(msgAction && performance.now() - msgShownAt > 600) msgAction();   // ignore a late space press from the round that just ended
+  });
+
+  /* ================= flow ================= */
+  function startGame(){
+    G.level = parseInt($("optLevel").value, 10); G.consec = 0; G.round = 0;
+    G.rounds = parseInt($("optRounds").value, 10); G.trials = parseInt($("optTrials").value, 10); G.posMode = $("optPos").value;
+    G.results = []; $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    if(G.round >= G.rounds){ showSummary(); return; }
+    G.round++;
+    G.phase = "intro"; G.tr = null;
+    var c = lv(), msg = "Round " + G.round + ". Green circle: press SPACE (or click) fast. Red square: hold still.";
+    if(c.pChange > 0) msg += "\nSome green circles turn into a red square. If that happens, stop!";
+    msg += "\nKeep your eyes on the cross in the middle.";
+    setMsg(msg, "", "Start round", beginRound);
+    setHud();
+  }
+  function beginRound(){
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    G.list = buildTrials(G.level, G.trials, G.posMode);
+    G.stat = { early: 0 };
+    G.phase = "run";
+    G.tr = { i: 0, stage: "isi", t0: performance.now(), onset: 0, changed: false };
+    setMsg(null); setHud();
+  }
+
+  function resolve(rt){
+    var tr = G.tr, T = G.list[tr.i], now = performance.now();
+    if(T.type === "go"){ T.outcome = (rt !== null) ? "hit" : "omission"; }
+    else { T.outcome = (rt !== null) ? "commission" : "withheld"; }
+    T.rt = rt;
+    if(T.outcome === "commission" || T.outcome === "omission"){ G.flashUntil = now + 280; G.flashColor = "#e8604c"; }
+    tr.i++;
+    if(tr.i >= G.list.length){ endRound(); return; }
+    tr.stage = "isi"; tr.t0 = now; tr.changed = false;
+    setHud();
+  }
+
+  function onPress(){
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, now = performance.now();
+    if(tr.stage === "isi"){ G.stat.early++; return; }
+    var rt = now - tr.onset;
+    if(rt < CFG.ANTICIPATION_MS){ G.stat.early++; return; }
+    resolve(rt);
+  }
+
+  function update(){
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, T = G.list[tr.i], now = performance.now(), c = lv();
+    if(tr.stage === "isi"){
+      if(now - tr.t0 >= T.isi * 1000){ tr.stage = "stim"; tr.onset = now; tr.changed = false; }
+    } else if(tr.stage === "stim"){
+      var el = (now - tr.onset) / 1000;
+      if(T.type === "change" && !tr.changed && el >= c.delay) tr.changed = true;
+      if(el >= c.window) resolve(null);
+    }
+  }
+
+  function ladderStep(ok){
+    var before = G.level;
+    if(ok){ G.consec = 0; G.level = Math.min(CFG.MAX_LEVEL, G.level + 1); return G.level > before ? "up" : "top"; }
+    G.consec++;
+    if(G.consec >= CFG.SLOW_AFTER_MISSES){ G.level = Math.max(1, G.level - 1); G.consec = 0; return G.level < before ? "down" : "floor"; }
+    return "same";
+  }
+
+  function scoreRound(){
+    var s = { level: G.level, early: G.stat.early, go: 0, hits: 0, omissions: 0, rts: [], stop: 0, withheld: 0, commissions: 0,
+              onsetStop: 0, onsetWithheld: 0, changeStop: 0, changeWithheld: 0 };
+    G.list.forEach(function(T){
+      if(T.type === "go"){ s.go++; if(T.outcome === "hit"){ s.hits++; s.rts.push(T.rt); } else s.omissions++; }
+      else {
+        s.stop++; if(T.outcome === "withheld") s.withheld++; else s.commissions++;
+        if(T.type === "nogo"){ s.onsetStop++; if(T.outcome === "withheld") s.onsetWithheld++; }
+        else { s.changeStop++; if(T.outcome === "withheld") s.changeWithheld++; }
+      }
+    });
+    s.hitRate = s.go ? s.hits / s.go : 0;
+    s.withheldRate = s.stop ? s.withheld / s.stop : 1;
+    s.rt = mean(s.rts);
+    s.passed = s.hitRate >= CFG.PASS_GO_HIT && s.withheldRate >= CFG.PASS_WITHHELD;
+    return s;
+  }
+
+  function endRound(){
+    var s = scoreRound(), played = G.level;
+    var dir = ladderStep(s.passed);
+    s.idx = G.round; s.nextLevel = G.level;
+    G.results.push(s);
+    G.phase = "feedback"; G.tr = null;
+    var lines = [];
+    lines.push("Pressed on " + s.hits + " of " + s.go + " GO shapes" + (s.rt === null ? "" : " (average " + Math.round(s.rt) + " ms)") + ". Held still on " + s.withheld + " of " + s.stop + " STOP shapes.");
+    if(s.passed) lines.push(dir === "up" ? "Passed! Next round is harder (level " + G.level + ")." : "Passed! Already at the top level.");
+    else {
+      var why = [];
+      if(s.hitRate < CFG.PASS_GO_HIT) why.push("too many GO shapes missed");
+      if(s.withheldRate < CFG.PASS_WITHHELD) why.push("too many presses on STOP shapes");
+      lines.push("Not passed (" + why.join(" and ") + ").");
+      if(dir === "same") lines.push("Same level next. One more miss in a row makes it easier.");
+      else if(dir === "down") lines.push("Two misses in a row, so the next round is easier (level " + G.level + ").");
+      else lines.push("Already at the easiest level.");
+    }
+    var last = G.round >= G.rounds;
+    setMsg(lines.join("\n"), s.passed ? "good" : "bad", last ? "See results" : "Next round", nextRound);
+    setHud();
+  }
+
+  /* ================= summary ================= */
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results, n = res.length;
+    function sum(k){ return res.reduce(function(a, r){ return a + r[k]; }, 0); }
+    var go = sum("go"), hits = sum("hits"), stop = sum("stop"), wh = sum("withheld"), early = sum("early");
+    var oS = sum("onsetStop"), oW = sum("onsetWithheld"), cS = sum("changeStop"), cW = sum("changeWithheld");
+    var allRts = []; res.forEach(function(r){ allRts = allRts.concat(r.rts); });
+    var m = mean(allRts), s = sd(allRts);
+    var maxLv = Math.max.apply(null, res.map(function(r){ return r.level; }).concat([1]));
+    var rows = res.map(function(r){
+      return "<tr><td>" + r.idx + "</td><td>" + r.level + "</td><td>" + r.hits + "/" + r.go + "</td><td>" + r.withheld + "/" + r.stop + "</td><td>" + (r.changeStop ? r.changeWithheld + "/" + r.changeStop : "<span class='na'>–</span>") + "</td><td>" + ms(r.rt) + "</td><td>" + r.early + "</td><td><span class='" + (r.passed ? "ok" : "no") + "'>" + (r.passed ? "pass" : "miss") + "</span></td></tr>";
+    }).join("");
+    $("endCard").innerHTML =
+      "<h2>Drill complete</h2>" +
+      "<div class='box'>" +
+        "<div class='kv'><span>GO shapes pressed</span><span>" + hits + " of " + go + " (" + pct(go ? hits / go : null) + ")</span></div>" +
+        "<div class='kv'><span>Average GO reaction time</span><span>" + ms(m) + "</span></div>" +
+        "<div class='kv'><span>Reaction time spread (standard deviation)</span><span>" + ms(s) + "</span></div>" +
+        "<div class='kv'><span>STOP shapes held still on, all</span><span>" + wh + " of " + stop + " (" + pct(stop ? wh / stop : null) + ")</span></div>" +
+        "<div class='kv'><span>Red square from the start</span><span>" + (oS ? oW + " of " + oS + " (" + pct(oW / oS) + ")" : "–") + "</span></div>" +
+        "<div class='kv'><span>Green circle that changed to red square</span><span>" + (cS ? cW + " of " + cS + " (" + pct(cW / cS) + ")" : "not used at the levels played") + "</span></div>" +
+        "<div class='kv'><span>Early presses (before a shape or under " + CFG.ANTICIPATION_MS + " ms)</span><span>" + early + "</span></div>" +
+        "<div class='kv'><span>Highest level played / final level</span><span>" + maxLv + " / " + G.level + "</span></div>" +
+      "</div>" +
+      "<p class='small'>A round passes when both the GO rate and the STOP rate reach their targets, so holding still on everything does not pass. Levels change between rounds, so read the numbers as a rough trend. Early presses and fast guesses are not counted as answers.</p>" +
+      "<h3>Round by round</h3>" +
+      "<table><thead><tr><th>#</th><th>Level</th><th>GO pressed</th><th>STOP held</th><th>Changed shapes held</th><th>Avg GO time</th><th>Early</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = ["Stop and Go", "GO pressed: " + hits + "/" + go, "Avg GO RT: " + ms(m) + " (SD " + ms(s) + ")", "STOP held: " + wh + "/" + stop, "Changed shapes held: " + (cS ? cW + "/" + cS : "-"), "Early presses: " + early, "Final level: " + G.level];
+      res.forEach(function(r){ lines.push("Round " + r.idx + " L" + r.level + ": GO " + r.hits + "/" + r.go + ", STOP " + r.withheld + "/" + r.stop + ", " + (r.passed ? "pass" : "miss")); });
+      var b = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy results"; }, 1400); }catch(e){}
+    });
+  }
+  function showStart(){
+    G.phase = "idle"; G.tr = null; setMsg(null); setHud();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= drawing ================= */
+  function draw(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0b0e13"; ctx.fillRect(0, 0, W, H);
+    var R = Math.min(W, H) * CFG.R_FRAC, cx = W / 2, cy = H / 2;
+    var showing = (G.phase === "run" && G.tr && G.tr.stage === "stim");
+    var centerMode = G.posMode === "center";
+    if(!(showing && centerMode)){
+      ctx.strokeStyle = "#7d8798"; ctx.lineWidth = Math.max(2, R * 0.12);
+      var f = R * 0.55;
+      ctx.beginPath(); ctx.moveTo(cx - f, cy); ctx.lineTo(cx + f, cy); ctx.moveTo(cx, cy - f); ctx.lineTo(cx, cy + f); ctx.stroke();
+    }
+    if(showing){
+      var T = G.list[G.tr.i], x = T.x * W, y = T.y * H;
+      var stopShape = (T.type === "nogo") || (T.type === "change" && G.tr.changed);
+      if(stopShape){
+        ctx.fillStyle = "#ff4d4d"; ctx.fillRect(x - R * 0.9, y - R * 0.9, R * 1.8, R * 1.8);
+      } else {
+        ctx.fillStyle = "#3ddc84"; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if(performance.now() < G.flashUntil){
+      ctx.strokeStyle = G.flashColor; ctx.lineWidth = 8; ctx.strokeRect(4, 4, W - 8, H - 8);
+    }
+  }
+
+  function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+  /* ================= input ================= */
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "run" && (ev.code === "Space" || ev.key === " ")){
+      ev.preventDefault(); if(!ev.repeat) onPress();
+    }
+  });
+  document.addEventListener("keyup", function(ev){ if(G.phase === "run" && (ev.code === "Space" || ev.key === " ")) ev.preventDefault(); });
+  canvas.addEventListener("pointerdown", function(ev){ if(G.phase === "run"){ ev.preventDefault(); onPress(); } });
+
+  /* ================= wiring ================= */
+  (function(){
+    var s = $("optLevel"), i, o;
+    for(i = 1; i <= CFG.MAX_LEVEL; i++){
+      var c = CFG.LEVELS[i - 1]; o = document.createElement("option"); o.value = i;
+      o.textContent = "Level " + i + ": " + Math.round((1 - c.pGo) * 100) + "% STOP, " + c.window.toFixed(1) + " s window" + (c.pChange > 0 ? ", changing shapes" : "");
+      s.appendChild(o);
+    }
+    s.value = CFG.START_LEVEL;
+  })();
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){
+    if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

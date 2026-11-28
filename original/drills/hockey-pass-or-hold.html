@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Half-Ice: Pass or Hold? (prototype)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --accent:#2f86ff; --good:#46c37b; --bad:#e8604c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{max-width:calc(68vh * 104 / 88);margin-left:auto;margin-right:auto;display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600} .hud small{color:var(--muted)}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:calc(68vh * 104 / 88);margin:0 auto}
+  canvas{display:block;width:100%;aspect-ratio:104/88;touch-action:manipulation}
+  .msgbar{min-height:96px;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;background:#0f1218;border-top:1px solid var(--line)}
+  .msgbar .txt{font-size:16px;line-height:1.4;white-space:pre-line;text-align:center;max-width:760px}
+  .txt.good{color:var(--good)} .txt.bad{color:var(--bad)}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.95);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden],.msgbar[hidden],button[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:640px;width:100%}
+  .card.wide{max-width:900px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;max-width:calc(68vh * 104 / 88);margin-left:auto;margin-right:auto}
+  .box{background:#11151d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .na{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:8px 0 4px;font-size:14px}
+  .legend i{display:inline-block;width:18px;height:18px;vertical-align:middle;margin-right:6px;border-radius:50%;border:4px solid}
+  .foot{color:var(--muted);font-size:12px;margin:8px auto 0;max-width:calc(68vh * 104 / 88)}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Half-Ice: Pass or Hold? <small style="color:var(--muted);font-weight:400">response inhibition prototype</small></h1>
+  <p class="sub">Overhead half-ice view. Pass fast when a teammate calls for the puck. Hold it when the lane is covered.</p>
+
+  <div class="hud">
+    <span>Round <b id="hRound">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>Play <b id="hTrial">–</b></span>
+    <span>Rule <b id="hRule">–</b></span>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="msgbar" id="msgbar" hidden>
+      <div class="txt" id="msgText"></div>
+      <button class="btn" id="msgBtn" hidden></button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Pass or Hold?</h2>
+        <p>You have the puck (gold ring). Watch the play. When it stops, one teammate calls for the puck with a ring around them.</p>
+        <div class="legend">
+          <span><i style="border-color:#3ddc84"></i><b>Green ring</b>: pass! Press SPACE or click</span>
+          <span><i style="border-color:#ff4d4d"></i><b>Red ring</b>: lane covered, <b>hold</b></span>
+        </div>
+        <p>Later, a green ring can <b>turn red</b> when a defender jumps into the lane. If that happens, hold the puck. At the hardest levels the ring stays gold and you must read the lane yourself: pass only if no defender is in the way.</p>
+        <p class="small">Prototype notes: plays are generated by the computer, not taken from real game situations, and "hold" is simplified so that any pass after a defender breaks into the lane counts as a mistake. Level settings are my first guesses. Timing runs at about 16 ms steps, so reaction times are for comparing a player with themselves, not lab measurement. The rings use red and green (with a changing defender as a second clue), so don't use it through red/blue 3D glasses.</p>
+        <div class="grid">
+          <div>
+            <label for="optLevel">Starting level</label>
+            <select id="optLevel"></select>
+          </div>
+          <div>
+            <label for="optRounds">Rounds</label>
+            <select id="optRounds"><option value="4">4</option><option value="6" selected>6</option><option value="8">8</option></select>
+          </div>
+          <div>
+            <label for="optTrials">Plays per round</label>
+            <select id="optTrials"><option value="16">16 (shorter)</option><option value="24" selected>24</option></select>
+          </div>
+        </div>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card wide" id="endCard"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn ghost" id="fsBtn">Fullscreen</button>
+    <button class="btn ghost" id="quitBtn">Quit to start</button>
+  </div>
+  <p class="foot">Rink drawn to standard dimensions (200 ft × 85 ft, this view shows one half). Check dimensions and rules for your age group before using it in a program. Not a medical or diagnostic test.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= settings sent by the BPNY hub's session builder (ignored when the drill is opened on its own) ================= */
+  window.addEventListener("message", function(ev){
+    var m = ev.data;
+    if(!m || m.bpnyConfig !== true) return;
+    try{
+      var s = m.settings || {};
+      Object.keys(s).forEach(function(id){
+        var el = document.getElementById(id);
+        if(!el || el.tagName !== "SELECT") return;
+        var ok = false; for(var i = 0; i < el.options.length; i++){ if(el.options[i].value === String(s[id])) ok = true; }
+        if(ok){ el.value = String(s[id]); el.dispatchEvent(new Event("change")); }
+      });
+      if(m.autostart){ var b = document.getElementById("startBtn"); if(b) setTimeout(function(){ b.click(); }, 300); }
+    }catch(e){}
+  });
+
+  /* ================= report the result to the BPNY hub (does nothing when the drill is opened on its own) ================= */
+  function bpnyReport(p){
+    try{
+      var msg = { bpny: true, drill: "hockey-pass-or-hold", payload: _bpAttachTrials(p) };
+      if(window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+      window.dispatchEvent(new CustomEvent("bpny-result", { detail: msg }));
+    }catch(e){}
+  }
+  function _bpMax(a){ return a.length ? Math.max.apply(null, a) : 0; }
+  function _bpAvg(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function _bpPct(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 100); }
+  function _bpSec(x){ return x === null || x === undefined || isNaN(x) ? null : Math.round(x * 10) / 10; }
+  function _bpTime(a, kind, mult){ var v = []; (a || []).forEach(function(x){ if(typeof x === "number" && isFinite(x)) v.push(x * (mult || 1)); }); if(!v.length) return {};
+    var m = v.reduce(function(s, x){ return s + x; }, 0) / v.length;
+    var sd = v.length > 1 ? Math.sqrt(v.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (v.length - 1)) : null;
+    return { rtMeanMs: Math.round(m), rtSdMs: sd === null ? null : Math.round(sd), rtN: v.length, rtKind: kind }; }
+  function _bpAddTime(p, a, kind, mult){ try{ var t = _bpTime(a, kind, mult); p.extras = p.extras || {}; for(var k in t) p.extras[k] = t[k]; }catch(e){} return p; }
+  function _bpRows(){
+    var src = window.__bpTrials || (typeof G !== "undefined" && G && G.results) || [], out = [];
+    function flat(x, pre, o, depth){ if(!x || typeof x !== "object" || depth > 2) return;
+      Object.keys(x).forEach(function(k){ var v = x[k], key = pre + k;
+        if(v === null || v === undefined) return;
+        if(typeof v === "number"){ if(isFinite(v)) o[key] = Math.round(v * 1000) / 1000; }
+        else if(typeof v === "boolean"){ o[key] = v; }
+        else if(typeof v === "string"){ o[key] = v.slice(0, 60); }
+        else if(Array.isArray(v)){ if(v.length <= 40 && v.every(function(e){ return typeof e === "number" || typeof e === "string"; })) o[key] = v.map(function(e){ return typeof e === "number" ? Math.round(e * 1000) / 1000 : String(e).slice(0, 20); }).join(";"); }
+        else flat(v, key + "_", o, depth + 1); }); }
+    for(var i = 0; i < src.length && out.length < 400; i++){ var o = { trial_no: i + 1 }; flat(src[i], "", o, 0); out.push(o); }
+    while(out.length > 1 && JSON.stringify(out).length > 38000) out.pop();
+    return { rows: out, total: src.length };
+  }
+  function _bpAttachTrials(p){ try{ var t = _bpRows(); if(t.rows.length){ p.trials = t.rows; if(t.rows.length < t.total){ p.extras = p.extras || {}; p.extras.trialsKept = t.rows.length; p.extras.trialsTotal = t.total; } } }catch(e){} return p; }
+
+  function bpnyHook(){
+    try{
+      var r = G.results, p = r.filter(function(x){ return x.passed; });
+      var go = r.reduce(function(a, x){ return a + x.go; }, 0), hits = r.reduce(function(a, x){ return a + x.hits; }, 0);
+      var st = r.reduce(function(a, x){ return a + x.stop; }, 0), wh = r.reduce(function(a, x){ return a + x.withheld; }, 0);
+      bpnyReport(_bpAddTime({ level: _bpMax(p.map(function(x){ return x.level; })), levelLabel: "Top level passed",
+        accuracy: _bpPct((go + st) ? (hits + wh) / (go + st) : null), accuracyLabel: "All trials right %",
+        extras: { endLevel: G.level, rounds: r.length, roundsPassed: p.length, goHitPct: _bpPct(go ? hits / go : null), stopHeldPct: _bpPct(st ? wh / st : null), avgGoReactionMs: (function(){ var a = []; r.forEach(function(x){ if(x.rt !== null && x.rt !== undefined) a.push(x.rt); }); var m = _bpAvg(a); return m === null ? null : Math.round(m); })(), earlyPresses: r.reduce(function(a, x){ return a + (x.early || 0); }, 0) } }, r.reduce(function(a, x){ return a.concat(x.rts || []); }, []), "reaction", 1));
+    }catch(e){}
+  }
+
+  /* ================= SETTINGS (edit these while refining the drill) ================= */
+  var CFG = {
+    TRIALS: 24,
+    PLAY_MIN: 1.0, PLAY_MAX: 1.6,   // seconds the players skate before they stop and a teammate calls for the puck (varies so it can't be guessed)
+    MOVE_MIN: 8, MOVE_MAX: 16,      // how far (ft) each player skates during the play
+    FEEDBACK_SECONDS: 0.9,          // how long the result of each play stays on screen
+    CLOSE_TIME: 0.5,                // seconds a defender takes to jump into the lane on a changing play
+    ANTICIPATION_MS: 100,           // a press sooner than this after the ring appears is treated as a guess ("early")
+    BLOCK_DIST: 4,                  // a lane is covered if a defender is within this many ft of it
+    SEPARATION: 7, MATE_MIN_DIST: 18, MATE_MAX_DIST: 50, DECOY_LANE_CLEAR: 5,
+    SLOW_AFTER_MISSES: 2,
+    PASS_GO_HIT: 0.85,              // must pass on at least this share of the "pass" plays
+    PASS_WITHHELD: 0.75,            // and hold on at least this share of the "hold" plays
+    START_LEVEL: 1, MAX_LEVEL: 8,
+    LEVELS: [   // pGo = share of plays where passing is right; window = seconds to pass; pChange = share of hold plays where a defender jumps in after the ring is green;
+                // delay = seconds before the jump starts; cue = "color" (ring shows green or red) or "read" (ring stays gold, read the lane); openMin = clearance (ft) of a clear lane
+      { pGo: 0.70, window: 1.6, pChange: 0,   delay: 0,    cue: "color", mates: 2, defs: 2, openMin: 14 },
+      { pGo: 0.75, window: 1.3, pChange: 0,   delay: 0,    cue: "color", mates: 2, defs: 2, openMin: 13 },
+      { pGo: 0.75, window: 1.1, pChange: 0,   delay: 0,    cue: "color", mates: 3, defs: 3, openMin: 12 },
+      { pGo: 0.75, window: 1.1, pChange: 0.5, delay: 0.15, cue: "color", mates: 3, defs: 3, openMin: 12 },
+      { pGo: 0.80, window: 1.0, pChange: 0.5, delay: 0.15, cue: "color", mates: 3, defs: 3, openMin: 11 },
+      { pGo: 0.75, window: 1.0, pChange: 0.5, delay: 0.15, cue: "read",  mates: 3, defs: 3, openMin: 10 },
+      { pGo: 0.80, window: 0.9, pChange: 1.0, delay: 0.15, cue: "read",  mates: 4, defs: 3, openMin: 9 },
+      { pGo: 0.80, window: 0.8, pChange: 1.0, delay: 0.20, cue: "read",  mates: 4, defs: 4, openMin: 8 }
+    ]
+  };
+  // Rink geometry in feet. x runs from the end boards (0) to the centre line (100); y is across the ice (0 to 85).
+  var RINK = { L: 100, Wd: 85, corner: 28, goalLine: 11, blueLine: 75, crease: 6, dotX: 31, dotDY: 22, circle: 15 };
+  var ZONE = { x0: 16, x1: 72, y0: 9, y1: 76 };
+  var GOALIE = { x: 13.5, y: 42.5 };
+  /* ================================================================================== */
+
+  var stage = document.getElementById("stage"), canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1, S = 8, OX = 0, OY = 0;
+  function $(id){ return document.getElementById(id); }
+  function rand(a, b){ return a + Math.random() * (b - a); }
+  function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mean(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : null; }
+  function sd(a){ if(a.length < 2) return null; var m = mean(a); return Math.sqrt(a.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / (a.length - 1)); }
+  function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function pct(x){ return x === null ? "–" : Math.round(x * 100) + "%"; }
+  function ms(x){ return x === null ? "–" : Math.round(x) + " ms"; }
+
+  function resize(){
+    var r = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    S = Math.min(W / 104, H / 88);
+    OX = (W - RINK.L * S) / 2; OY = (H - RINK.Wd * S) / 2;
+  }
+  if(window.ResizeObserver){ new ResizeObserver(resize).observe(canvas); }
+  window.addEventListener("resize", resize); resize();
+  function px(x){ return OX + x * S; } function py(y){ return OY + y * S; }
+
+  /* ================= geometry ================= */
+  function distToSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function nearestOnSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    var t = l2 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, 0, 1) : 0;
+    return { x: a.x + t * dx, y: a.y + t * dy };
+  }
+  function laneClearance(carrier, mate, blockers){
+    var best = Infinity, who = -1;
+    for(var i = 0; i < blockers.length; i++){ var d = distToSeg(blockers[i], carrier, mate); if(d < best){ best = d; who = i; } }
+    return { clearance: best, who: who };
+  }
+  function randZone(){ return { x: rand(ZONE.x0, ZONE.x1), y: rand(ZONE.y0, ZONE.y1) }; }
+  function inZone(p){ return p.x >= ZONE.x0 && p.x <= ZONE.x1 && p.y >= ZONE.y0 && p.y <= ZONE.y1; }
+  function farFromAll(p, list, d){ for(var i = 0; i < list.length; i++){ if(dist(p, list[i]) < d) return false; } return true; }
+
+  /* ================= play generation ================= */
+  // type: "go" (lane clear, pass), "nogo" (lane covered from the start), "change" (lane clear, then a defender jumps in)
+  function tryPlay(type, lv){
+    var cfg = CFG.LEVELS[lv - 1], carrier = randZone(), mates = [], defs = [], i, guard = 0;
+    if(dist(carrier, GOALIE) < 14) return null;
+    while(mates.length < cfg.mates && guard++ < 80){
+      var ang = rand(0, Math.PI * 2), d = rand(CFG.MATE_MIN_DIST, CFG.MATE_MAX_DIST);
+      var m = { x: carrier.x + Math.cos(ang) * d, y: carrier.y + Math.sin(ang) * d };
+      if(inZone(m) && farFromAll(m, mates.concat([carrier]), CFG.SEPARATION + 3) && dist(m, GOALIE) >= 10) mates.push(m);
+    }
+    if(mates.length < cfg.mates) return null;
+    var target = ri(0, mates.length - 1), tm = mates[target];
+    var closeIdx = -1, blockIdx = -1, closeDest = null;
+    if(type === "nogo"){
+      var t = rand(0.35, 0.7), nx = -(tm.y - carrier.y), ny = (tm.x - carrier.x), nl = Math.hypot(nx, ny) || 1, off = rand(-2.2, 2.2);
+      defs.push({ x: carrier.x + (tm.x - carrier.x) * t + nx / nl * off, y: carrier.y + (tm.y - carrier.y) * t + ny / nl * off });
+      blockIdx = 0;
+    } else if(type === "change"){
+      var t2 = rand(0.4, 0.6), nx2 = -(tm.y - carrier.y), ny2 = (tm.x - carrier.x), nl2 = Math.hypot(nx2, ny2) || 1;
+      var side = Math.random() < 0.5 ? -1 : 1, off2 = rand(8, 10) * side;
+      var base = { x: carrier.x + (tm.x - carrier.x) * t2, y: carrier.y + (tm.y - carrier.y) * t2 };
+      defs.push({ x: base.x + nx2 / nl2 * off2, y: base.y + ny2 / nl2 * off2 });
+      closeIdx = 0; closeDest = { x: base.x + nx2 / nl2 * rand(-1.5, 1.5), y: base.y + ny2 / nl2 * rand(-1.5, 1.5) };
+      if(!inZone(defs[0]) || !inZone(closeDest)) return null;
+    }
+    if(defs.length && !inZone(defs[0])) return null;
+    guard = 0;
+    while(defs.length < cfg.defs && guard++ < 80) defs.push(randZone());
+    if(defs.length < cfg.defs) return null;
+    var all = [carrier].concat(mates, defs);
+    if(closeDest) all.push(closeDest);
+    for(i = 0; i < all.length; i++){
+      if(dist(all[i], GOALIE) < 8) return null;
+      for(var j = i + 1; j < all.length; j++){ if(dist(all[i], all[j]) < CFG.SEPARATION - (closeDest && (all[i] === closeDest || all[j] === closeDest) ? 2 : 0)) return null; }
+    }
+    var blockers = defs.concat([GOALIE]);
+    var lc = laneClearance(carrier, tm, blockers);
+    if(type === "nogo"){ if(lc.who !== blockIdx || lc.clearance > CFG.BLOCK_DIST) return null; }
+    else { if(lc.clearance < (type === "change" ? Math.min(cfg.openMin, 7.5) : cfg.openMin)) return null; }
+    // decoys (the other teammates) stay out of the target lane
+    for(i = 0; i < mates.length; i++){ if(i !== target && distToSeg(mates[i], carrier, tm) < CFG.DECOY_LANE_CLEAR) return null; }
+    function startFor(p){
+      for(var q = 0; q < 20; q++){
+        var a = rand(0, Math.PI * 2), dd = rand(CFG.MOVE_MIN, CFG.MOVE_MAX);
+        var s = { x: clamp(p.x - Math.cos(a) * dd, ZONE.x0 - 4, ZONE.x1 + 4), y: clamp(p.y - Math.sin(a) * dd, ZONE.y0 - 3, ZONE.y1 + 3) };
+        if(dist(s, GOALIE) > 6) return s;
+      }
+      return { x: p.x, y: p.y };
+    }
+    var blockerPos = (type === "nogo") ? defs[blockIdx] : (type === "change" ? closeDest : null);
+    return {
+      type: type, level: lv, carrier: carrier, mates: mates, defs: defs, target: target, closeIdx: closeIdx, closeDest: closeDest, blockIdx: blockIdx,
+      stopPoint: blockerPos ? nearestOnSeg(blockerPos, carrier, tm) : null,
+      startCarrier: startFor(carrier), startMates: mates.map(startFor), startDefs: defs.map(startFor),
+      playSec: rand(CFG.PLAY_MIN, CFG.PLAY_MAX)
+    };
+  }
+  function makePlay(type, lv){
+    for(var n = 0; n < 5000; n++){ var s = tryPlay(type, lv); if(s) return s; }
+    return null;
+  }
+  function buildTypes(level, n){
+    var c = CFG.LEVELS[level - 1];
+    var nNo = Math.round(n * (1 - c.pGo)), nCh = Math.round(nNo * c.pChange), nOn = nNo - nCh, nGo = n - nNo, types = [], i;
+    for(i = 0; i < nGo; i++) types.push("go");
+    for(i = 0; i < nOn; i++) types.push("nogo");
+    for(i = 0; i < nCh; i++) types.push("change");
+    var ok = false, tries = 0;
+    while(!ok && tries++ < 800){
+      shuffle(types); ok = true;
+      for(i = 0; i < 2 && i < n; i++){ if(types[i] !== "go") ok = false; }
+      var run = 0;
+      for(i = 0; i < n && ok; i++){ if(types[i] === "go") run = 0; else { run++; if(run > 2) ok = false; } }
+    }
+    return types;
+  }
+
+  /* ================= state ================= */
+  var G = { phase: "idle", level: 1, consec: 0, round: 0, rounds: 6, trials: 24, types: [], list: [], tr: null, stat: null, results: [] };
+  function lv(){ return CFG.LEVELS[G.level - 1]; }
+
+  function ruleText(){
+    var c = lv();
+    return (c.cue === "color" ? "green ring: pass, red ring: hold" : "pass only if the lane is clear") + (c.pChange > 0 ? " · watch for a defender jumping in" : "") + " · " + c.window.toFixed(1) + " s";
+  }
+  function setHud(){
+    var idle = (G.phase === "idle" || G.phase === "summary");
+    $("hRound").innerHTML = idle ? "–" : G.round + " / " + G.rounds;
+    $("hLevel").innerHTML = idle ? "–" : G.level + " <small>· " + G.consec + "/" + CFG.SLOW_AFTER_MISSES + " misses</small>";
+    $("hTrial").textContent = (G.phase === "run" && G.tr) ? (G.tr.i + 1) + " / " + G.types.length : "–";
+    $("hRule").textContent = idle ? "–" : ruleText();
+  }
+  var msgAction = null, msgShownAt = 0;
+  function setMsg(text, cls, btnText, action){
+    var bar = $("msgbar");
+    if(!text){ bar.hidden = true; msgAction = null; return; }
+    bar.hidden = false;
+    var t = $("msgText"); t.textContent = text; t.className = "txt" + (cls ? " " + cls : "");
+    var b = $("msgBtn"); msgShownAt = performance.now();
+    if(btnText){ b.hidden = false; b.textContent = btnText; msgAction = action; } else { b.hidden = true; msgAction = null; }
+  }
+  $("msgBtn").addEventListener("click", function(){ if(msgAction && performance.now() - msgShownAt > 600) msgAction(); });
+
+  /* ================= flow ================= */
+  function startGame(){
+    G.level = parseInt($("optLevel").value, 10); G.consec = 0; G.round = 0;
+    G.rounds = parseInt($("optRounds").value, 10); G.trials = parseInt($("optTrials").value, 10);
+    G.results = []; $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    nextRound();
+  }
+  function nextRound(){
+    if(G.round >= G.rounds){ showSummary(); return; }
+    G.round++; G.phase = "intro"; G.tr = null;
+    var c = lv(), msg = "Round " + G.round + ". ";
+    if(c.cue === "color") msg += "Green ring: pass (SPACE or click). Red ring: hold the puck.";
+    else msg += "A teammate calls for the puck. Pass only if no defender is in the way. If the lane is covered, hold.";
+    if(c.pChange > 0) msg += "\nSometimes a defender jumps into the lane after the call. If that happens, hold!";
+    setMsg(msg, "", "Start round", beginRound); setHud();
+  }
+  function newTrial(i){
+    var type = G.types[i], sc = makePlay(type, G.level);
+    G.list[i] = { type: type, sc: sc, outcome: null, rt: null };
+    G.tr = { i: i, stage: "play", t0: performance.now(), onset: 0, fbStart: 0, closing: false, closeStart: 0 };
+  }
+  function beginRound(){
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    G.types = buildTypes(G.level, G.trials); G.list = []; G.stat = { early: 0 };
+    G.phase = "run"; newTrial(0); setMsg(null); setHud();
+  }
+
+  var FB = {
+    hit: ["Nice pass!", "#3ddc84"], omission: ["Too slow. Pass faster next time.", "#e8604c"],
+    withheld: ["Good hold! That lane was covered.", "#3ddc84"], commission: ["Intercepted! A defender was in the lane.", "#e8604c"]
+  };
+  function resolve(rt){
+    var tr = G.tr, T = G.list[tr.i], now = performance.now();
+    if(T.type === "go") T.outcome = (rt !== null) ? "hit" : "omission";
+    else T.outcome = (rt !== null) ? "commission" : "withheld";
+    T.rt = rt; tr.stage = "fb"; tr.fbStart = now;
+    tr.pass = (rt !== null);     // puck leaves the stick
+    setHud();
+  }
+  function onPress(){
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, now = performance.now();
+    if(tr.stage !== "cue"){ if(tr.stage === "play") G.stat.early++; return; }
+    var rt = now - tr.onset;
+    if(rt < CFG.ANTICIPATION_MS){ G.stat.early++; return; }
+    resolve(rt);
+  }
+  function update(){
+    if(G.phase !== "run" || !G.tr) return;
+    var tr = G.tr, T = G.list[tr.i], now = performance.now(), c = lv();
+    if(tr.stage === "play"){
+      if((now - tr.t0) / 1000 >= T.sc.playSec){ tr.stage = "cue"; tr.onset = now; tr.closing = false; }
+    } else if(tr.stage === "cue"){
+      var el = (now - tr.onset) / 1000;
+      if(T.type === "change" && !tr.closing && el >= c.delay){ tr.closing = true; tr.closeStart = now; }
+      if(el >= c.window) resolve(null);
+    } else if(tr.stage === "fb"){
+      if((now - tr.fbStart) / 1000 >= CFG.FEEDBACK_SECONDS){
+        if(tr.i + 1 >= G.types.length) endRound(); else { newTrial(tr.i + 1); setHud(); }
+      }
+    }
+  }
+
+  function ladderStep(ok){
+    var before = G.level;
+    if(ok){ G.consec = 0; G.level = Math.min(CFG.MAX_LEVEL, G.level + 1); return G.level > before ? "up" : "top"; }
+    G.consec++;
+    if(G.consec >= CFG.SLOW_AFTER_MISSES){ G.level = Math.max(1, G.level - 1); G.consec = 0; return G.level < before ? "down" : "floor"; }
+    return "same";
+  }
+  function scoreRound(){
+    var s = { level: G.level, early: G.stat.early, go: 0, hits: 0, omissions: 0, rts: [], stop: 0, withheld: 0, commissions: 0, onsetStop: 0, onsetWithheld: 0, changeStop: 0, changeWithheld: 0 };
+    G.list.forEach(function(T){
+      if(T.type === "go"){ s.go++; if(T.outcome === "hit"){ s.hits++; s.rts.push(T.rt); } else s.omissions++; }
+      else {
+        s.stop++; if(T.outcome === "withheld") s.withheld++; else s.commissions++;
+        if(T.type === "nogo"){ s.onsetStop++; if(T.outcome === "withheld") s.onsetWithheld++; }
+        else { s.changeStop++; if(T.outcome === "withheld") s.changeWithheld++; }
+      }
+    });
+    s.hitRate = s.go ? s.hits / s.go : 0; s.withheldRate = s.stop ? s.withheld / s.stop : 1; s.rt = mean(s.rts);
+    s.passed = s.hitRate >= CFG.PASS_GO_HIT && s.withheldRate >= CFG.PASS_WITHHELD;
+    return s;
+  }
+  function endRound(){
+    var s = scoreRound(); var dir = ladderStep(s.passed);
+    s.idx = G.round; s.cue = CFG.LEVELS[s.level - 1].cue; G.results.push(s);
+    G.phase = "feedback"; G.tr = null;
+    var lines = ["Passed on " + s.hits + " of " + s.go + " pass plays" + (s.rt === null ? "" : " (average " + Math.round(s.rt) + " ms)") + ". Held on " + s.withheld + " of " + s.stop + " hold plays."];
+    if(s.passed) lines.push(dir === "up" ? "Passed! Next round is harder (level " + G.level + ")." : "Passed! Already at the top level.");
+    else {
+      var why = [];
+      if(s.hitRate < CFG.PASS_GO_HIT) why.push("too many pass plays missed");
+      if(s.withheldRate < CFG.PASS_WITHHELD) why.push("too many passes into covered lanes");
+      lines.push("Not passed (" + why.join(" and ") + ").");
+      if(dir === "same") lines.push("Same level next. One more miss in a row makes it easier.");
+      else if(dir === "down") lines.push("Two misses in a row, so the next round is easier (level " + G.level + ").");
+      else lines.push("Already at the easiest level.");
+    }
+    var last = G.round >= G.rounds;
+    setMsg(lines.join("\n"), s.passed ? "good" : "bad", last ? "See results" : "Next round", nextRound); setHud();
+  }
+
+  /* ================= summary ================= */
+  function showSummary(){
+    G.phase = "summary"; setMsg(null); setHud();
+    var res = G.results;
+    function sum(k){ return res.reduce(function(a, r){ return a + r[k]; }, 0); }
+    var go = sum("go"), hits = sum("hits"), stop = sum("stop"), wh = sum("withheld"), early = sum("early");
+    var oS = sum("onsetStop"), oW = sum("onsetWithheld"), cS = sum("changeStop"), cW = sum("changeWithheld");
+    var all = []; res.forEach(function(r){ all = all.concat(r.rts); });
+    var m = mean(all), s = sd(all), maxLv = Math.max.apply(null, res.map(function(r){ return r.level; }).concat([1]));
+    var rows = res.map(function(r){
+      return "<tr><td>" + r.idx + "</td><td>" + r.level + "</td><td>" + (r.cue === "color" ? "ring colour" : "read the lane") + "</td><td>" + r.hits + "/" + r.go + "</td><td>" + r.withheld + "/" + r.stop + "</td><td>" + (r.changeStop ? r.changeWithheld + "/" + r.changeStop : "<span class='na'>–</span>") + "</td><td>" + ms(r.rt) + "</td><td>" + r.early + "</td><td><span class='" + (r.passed ? "ok" : "no") + "'>" + (r.passed ? "pass" : "miss") + "</span></td></tr>";
+    }).join("");
+    $("endCard").innerHTML =
+      "<h2>All done</h2><div class='box'>" +
+        "<div class='kv'><span>Passes made on pass plays</span><span>" + hits + " of " + go + " (" + pct(go ? hits / go : null) + ")</span></div>" +
+        "<div class='kv'><span>Average time to pass</span><span>" + ms(m) + "</span></div>" +
+        "<div class='kv'><span>Spread in pass time (standard deviation)</span><span>" + ms(s) + "</span></div>" +
+        "<div class='kv'><span>Held on hold plays, all</span><span>" + wh + " of " + stop + " (" + pct(stop ? wh / stop : null) + ")</span></div>" +
+        "<div class='kv'><span>Lane covered from the start</span><span>" + (oS ? oW + " of " + oS + " (" + pct(oW / oS) + ")" : "–") + "</span></div>" +
+        "<div class='kv'><span>Defender jumped into the lane</span><span>" + (cS ? cW + " of " + cS + " (" + pct(cW / cS) + ")" : "not used at the levels played") + "</span></div>" +
+        "<div class='kv'><span>Early presses (before the call or under " + CFG.ANTICIPATION_MS + " ms)</span><span>" + early + "</span></div>" +
+        "<div class='kv'><span>Highest level played / final level</span><span>" + maxLv + " / " + G.level + "</span></div></div>" +
+      "<p class='small'>A round passes when both the pass rate and the hold rate reach their targets, so holding every time does not pass. Levels change between rounds, so read the numbers as a rough trend. Levels 1–5 show the answer with the ring colour; levels 6–8 make the player read the lane, so a drop there mixes inhibition with lane reading.</p>" +
+      "<h3>Round by round</h3><table><thead><tr><th>#</th><th>Level</th><th>Cue</th><th>Passed</th><th>Held</th><th>Jump-ins held</th><th>Avg pass time</th><th>Early</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='row' style='margin-top:10px'><button class='btn' id='againBtn'>Play again</button><button class='btn ghost' id='copyBtn'>Copy results</button></div>";
+    bpnyHook(); $("endOverlay").hidden = false;
+    $("againBtn").addEventListener("click", showStart);
+    $("copyBtn").addEventListener("click", function(){
+      var lines = ["Half-Ice: Pass or Hold?", "Passes: " + hits + "/" + go, "Avg pass time: " + ms(m) + " (SD " + ms(s) + ")", "Holds: " + wh + "/" + stop, "Jump-ins held: " + (cS ? cW + "/" + cS : "-"), "Early presses: " + early, "Final level: " + G.level];
+      res.forEach(function(r){ lines.push("Round " + r.idx + " L" + r.level + ": passed " + r.hits + "/" + r.go + ", held " + r.withheld + "/" + r.stop + ", " + (r.passed ? "pass" : "miss")); });
+      var b = $("copyBtn");
+      try{ navigator.clipboard.writeText(lines.join("\n")); b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy results"; }, 1400); }catch(e){}
+    });
+  }
+  function showStart(){
+    G.phase = "idle"; G.tr = null; setMsg(null); setHud();
+    $("endOverlay").hidden = true; $("startOverlay").hidden = false;
+    setTimeout(function(){ $("startBtn").focus(); }, 0);
+  }
+
+  /* ================= drawing ================= */
+  function rinkPath(){
+    var r = RINK.corner, L = RINK.L, Wd = RINK.Wd;
+    ctx.beginPath(); ctx.moveTo(px(L), py(0)); ctx.lineTo(px(r), py(0));
+    ctx.arc(px(r), py(r), r * S, -Math.PI / 2, -Math.PI, true); ctx.lineTo(px(0), py(Wd - r));
+    ctx.arc(px(r), py(Wd - r), r * S, Math.PI, Math.PI / 2, true); ctx.lineTo(px(L), py(Wd));
+  }
+  function drawRink(){
+    ctx.save(); rinkPath(); ctx.closePath(); ctx.fillStyle = "#e9f3fa"; ctx.fill(); ctx.clip();
+    ctx.lineWidth = Math.max(1, 0.5 * S); ctx.strokeStyle = "#d33a3a";
+    ctx.beginPath(); ctx.moveTo(px(RINK.goalLine), py(0)); ctx.lineTo(px(RINK.goalLine), py(RINK.Wd)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(RINK.L - 0.5), py(0)); ctx.lineTo(px(RINK.L - 0.5), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#2b63c9"; ctx.lineWidth = Math.max(2, 1.2 * S);
+    ctx.beginPath(); ctx.moveTo(px(RINK.blueLine), py(0)); ctx.lineTo(px(RINK.blueLine), py(RINK.Wd)); ctx.stroke();
+    ctx.strokeStyle = "#d33a3a"; ctx.fillStyle = "#d33a3a"; ctx.lineWidth = Math.max(1, 0.35 * S);
+    [-1, 1].forEach(function(s){
+      var cx = RINK.dotX, cy = RINK.Wd / 2 + s * RINK.dotDY;
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), RINK.circle * S, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(cx), py(cy), 1 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px(RINK.blueLine + 5), py(cy), 1 * S, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = "rgba(80,150,230,.35)"; ctx.strokeStyle = "#d33a3a";
+    ctx.beginPath(); ctx.arc(px(RINK.goalLine), py(RINK.Wd / 2), RINK.crease * S, -Math.PI / 2, Math.PI / 2, false); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#cfd6df"; ctx.strokeStyle = "#7d8a9a"; ctx.lineWidth = Math.max(1, 0.4 * S);
+    ctx.fillRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S); ctx.strokeRect(px(RINK.goalLine - 4), py(RINK.Wd / 2 - 3), 4 * S, 6 * S);
+    ctx.restore();
+    ctx.strokeStyle = "#6b7788"; ctx.lineWidth = Math.max(2, 0.8 * S); rinkPath(); ctx.stroke();
+  }
+  function player(p, color, label, ring){
+    var r = 2.5 * S;
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.arc(p.x + 0.25 * S, p.y + 0.35 * S, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(1.5, 0.35 * S); ctx.stroke();
+    if(ring){ ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, 0.6 * S); ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.9 * S, 0, Math.PI * 2); ctx.stroke(); }
+    if(label){ ctx.fillStyle = "#fff"; ctx.font = "700 " + Math.round(r * 1.25) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, p.x, p.y + 1); }
+  }
+  function positions(){
+    var tr = G.tr; if(!tr) return null;
+    var T = G.list[tr.i], sc = T.sc; if(!sc) return null;
+    var p = 1;
+    if(tr.stage === "play") p = 1 - Math.pow(1 - Math.min(1, (performance.now() - tr.t0) / 1000 / sc.playSec), 2);
+    function lerp(a, b){ return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p }; }
+    var defs = sc.defs.map(function(d, i){ return lerp(sc.startDefs[i], d); });
+    var q = 0;
+    if(T.type === "change" && sc.closeIdx >= 0){
+      if(tr.stage === "cue" && tr.closing) q = Math.min(1, (performance.now() - tr.closeStart) / 1000 / CFG.CLOSE_TIME);
+      else if(tr.stage === "fb") q = tr.closing ? 1 : (T.outcome === "withheld" ? 1 : 0);
+      if(q > 0){ var d0 = sc.defs[sc.closeIdx]; defs[sc.closeIdx] = { x: d0.x + (sc.closeDest.x - d0.x) * q, y: d0.y + (sc.closeDest.y - d0.y) * q }; }
+    }
+    return { carrier: lerp(sc.startCarrier, sc.carrier), mates: sc.mates.map(function(m, i){ return lerp(sc.startMates[i], m); }), defs: defs, closeQ: q };
+  }
+  function ringColor(T, tr, cfg, pos){
+    if(cfg.cue === "read") return "#f3b62d";
+    if(T.type === "nogo") return "#ff4d4d";
+    if(T.type === "change" && pos.closeQ > 0) return "#ff4d4d";
+    if(T.type === "change" && tr.stage === "fb" && T.outcome === "withheld") return "#ff4d4d";
+    return "#3ddc84";
+  }
+  function draw(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    drawRink();
+    player({ x: px(GOALIE.x), y: py(GOALIE.y) }, "#c9791a", "G", null);
+    var pos = positions(); if(!pos) return;
+    var tr = G.tr, T = G.list[tr.i], sc = T.sc, cfg = lv();
+    var cv = function(p){ return { x: px(p.x), y: py(p.y) }; };
+    var car = cv(pos.carrier), mates = pos.mates.map(cv), defs = pos.defs.map(cv);
+    var showCue = (tr.stage === "cue" || tr.stage === "fb");
+    // lane drawn after the play so the result is visible
+    if(tr.stage === "fb"){
+      var covered = (T.type !== "go");
+      ctx.lineWidth = Math.max(2, 0.7 * S); ctx.strokeStyle = covered ? "#e8604c" : "#2fae66";
+      ctx.setLineDash(covered ? [Math.max(5, 1.6 * S), Math.max(4, 1.2 * S)] : []);
+      ctx.beginPath(); ctx.moveTo(car.x, car.y); ctx.lineTo(mates[sc.target].x, mates[sc.target].y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    defs.forEach(function(d, i){ player(d, "#ff9f1a", null, null); });
+    if(tr.stage === "fb" && T.type !== "go" && T.outcome !== "go"){
+      var bi = (T.type === "nogo") ? sc.blockIdx : sc.closeIdx;
+      if(bi >= 0){ ctx.strokeStyle = "#e8604c"; ctx.lineWidth = Math.max(2, 0.6 * S); ctx.beginPath(); ctx.arc(defs[bi].x, defs[bi].y, 4.2 * S, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    mates.forEach(function(m, i){
+      var ring = null;
+      if(showCue && i === sc.target){
+        var pulse = 0.5 + 0.5 * Math.sin(performance.now() / 150);
+        ring = ringColor(T, tr, cfg, pos);
+        ctx.strokeStyle = ring; ctx.globalAlpha = 0.35 + 0.35 * pulse; ctx.lineWidth = Math.max(2, 0.5 * S);
+        ctx.beginPath(); ctx.arc(m.x, m.y, 2.5 * S + 2.6 * S + 1.2 * S * pulse, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      player(m, "#2f86ff", null, ring);
+    });
+    player(car, "#1c5fcc", null, "#f3b62d");
+    // puck
+    var puck = { x: car.x + 3.4 * S, y: car.y };
+    if(tr.stage === "fb" && tr.pass){
+      var end = (T.type === "go") ? mates[sc.target] : cv(sc.stopPoint);
+      var k = Math.min(1, (performance.now() - tr.fbStart) / 1000 / 0.3);
+      puck = { x: car.x + (end.x - car.x) * k, y: car.y + (end.y - car.y) * k };
+    }
+    ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.arc(puck.x, puck.y, 1 * S, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f3b62d"; ctx.font = "700 " + Math.round(1.7 * S) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("YOU", car.x, car.y - 4.6 * S);
+    if(tr.stage === "fb"){
+      var f = FB[T.outcome], label = f[0];
+      ctx.font = "700 " + Math.round(2.6 * S) + "px system-ui, sans-serif"; var tw = ctx.measureText(label).width + 4 * S;
+      ctx.fillStyle = "rgba(15,18,24,.88)"; ctx.fillRect(OX + RINK.L * S / 2 - tw / 2, OY + 3 * S, tw, 5 * S);
+      ctx.fillStyle = f[1]; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, OX + RINK.L * S / 2, OY + 5.6 * S);
+    }
+  }
+  function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+  /* ================= input ================= */
+  document.addEventListener("keydown", function(ev){
+    if(G.phase === "run" && (ev.code === "Space" || ev.key === " ")){ ev.preventDefault(); if(!ev.repeat) onPress(); }
+  });
+  document.addEventListener("keyup", function(ev){ if(G.phase === "run" && (ev.code === "Space" || ev.key === " ")) ev.preventDefault(); });
+  canvas.addEventListener("pointerdown", function(ev){ if(G.phase === "run"){ ev.preventDefault(); onPress(); } });
+
+  /* ================= wiring ================= */
+  (function(){
+    var s = $("optLevel"), i, o;
+    for(i = 1; i <= CFG.MAX_LEVEL; i++){
+      var c = CFG.LEVELS[i - 1]; o = document.createElement("option"); o.value = i;
+      o.textContent = "Level " + i + ": " + c.mates + " teammates, " + c.defs + " defenders, " + c.window.toFixed(1) + " s" + (c.pChange > 0 ? ", defender jumps in" : "") + (c.cue === "read" ? ", read the lane" : "");
+      s.appendChild(o);
+    }
+    s.value = CFG.START_LEVEL;
+  })();
+  $("startBtn").addEventListener("click", startGame);
+  $("quitBtn").addEventListener("click", showStart);
+  $("fsBtn").addEventListener("click", function(){
+    if(document.fullscreenElement) document.exitFullscreen(); else if(stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(resize, 50); });
+  setHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

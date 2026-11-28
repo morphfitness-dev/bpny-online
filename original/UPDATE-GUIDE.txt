@@ -1,0 +1,94 @@
+UPDATE 2026-11-20 (3): NUMBERS GAME (D17, OVERHEAD) BROUGHT BACK
+  - "Half-Ice (overhead): Numbers Game" is available again in the workout builder (it was hidden as retired). The 3D version (D25) is unchanged.
+  - File changed: drills-data.js only. The drill file itself is unchanged.
+
+UPDATE 2026-11-20 (2): SACCADE TRAINER (V1) SYMBOL DISPLAY TIME
+  - New setting "How long the symbol shows": gets shorter with level (about 117 ms at level 1 down to 50 ms at level 10, the new default),
+    fixed at 120 ms (the old behaviour), or a manual time (33, 50, 67, 83, 100, 150, 200, 300 or 500 ms) that stays the same at every level.
+  - Results record symbolTime. Runs with different settings are not strictly comparable.
+  - The time shown on screen runs about one screen frame (about 17 ms) longer than the number set. Automated checks only; not tried with athletes.
+  - Files changed: drills/saccade-trainer.html and drills-data.js.
+
+UPDATE 2026-11-20: PERIPHERAL TRAINER (V2) ITEM DISTANCE
+  - New setting "How far out the items appear" (default: Varied). Varied places each item at a different distance every time, from near the middle out to the edge of the screen. Classic keeps the old three fixed distances.
+  - Results now record itemDistance. Runs made with Classic and Varied are not strictly comparable.
+  - Files changed: drills/peripheral-trainer.html and drills-data.js.
+  - Automated checks only (loads, plays, no errors). Not yet tried with athletes.
+
+UPDATE 2026-11-18 (2): NEW DRILL D26 "HALF-ICE 3D: LEAD THE TARGET"
+  - New drill in the workout builder (family "Hockey (3D view)"): a puck travels to a gold ring and the athlete presses the instant it arrives.
+    8 levels (straight, curved, bounce/deflect, moving ring). Target: coming toward you, or across the zone (wide view).
+  - Optional settings per athlete: hide the puck, speed change, brief ring, timing window, viewing time, further and smaller,
+    scanning camera, curved moving ring, and a thinking layer (go/no-go by colour, go/no-go by direction changes, which puck).
+  - Files changed: drills-data.js (new entry and settings) and drills/hockey-lead-the-target.html (new).
+    To update a live site, replace drills-data.js and add the new drills/ file, as in earlier updates.
+  - Tested by automated scripts only (loading, settings passed from the builder, a full 12-play session, report to the app). Not yet tried with athletes.
+
+UPDATE 2026-11-18: ATHLETE PROGRAMS TAB (admin page only)
+  - New tab in /admin.html called "Athlete programs": one calendar per athlete. Drag any drill (or a saved workout) onto a day,
+    click a drill to tailor its level and every setting for that athlete only, copy and paste drills or whole days, repeat a week,
+    ramp a drill's level across the program, or copy another athlete's program as a starting point.
+  - Every change saves straight away as that day's scheduled session, exactly like the Calendar tab does, so it shows on the
+    athlete's Schedule in the app as normal. No SQL needed. To install: drag the unzipped folder onto Netlify as usual
+    (only admin.html and this guide changed).
+  - Past days and sessions the athlete has already started are locked so results stay matched to their drills.
+  - The older Calendar tab (paint one workout onto many athletes) still works and is unchanged.
+
+UPDATING AN EXISTING BPNY ONLINE SITE (calendar, streaks, rewards, graphs)
+=======================================================================
+Two parts. Do them in this order.
+
+THIS UPDATE (new drill options)  -  if you already ran 3 and 4 earlier, you do NOT need any SQL. Just do PART 2.
+=======================================================================
+  - NEW (latest): CONTINUE FROM LAST LEVEL. Each drill now starts where the athlete finished last time (the level they
+    ended the ladder on), as long as their last run of that drill used the same other settings (for example the
+    same cognitive layer or symbol type). No long-gap drop. The Baseline Battery is never carried (it stays fixed).
+    In the admin Workouts tab each drill has "Starting level each session": "Continue from last level" (default) or
+    "Always start at the level set here". The first run, or a run with different settings, uses your level.
+    Results saved BEFORE this update have no finishing level, so for the first carry they fall back to the top level passed.
+  - NEW (latest): BASELINE RETEST COMPARISON. Every retest is compared with the previous test and the first test, per
+    measure (better / about the same / worse). Staircase and fixed-difficulty tests are never mixed. Athletes see it in
+    Progress ("3 - Baseline retests") and a one-line summary after finishing a baseline. Coaches see a new "Baselines"
+    tab (per athlete, with CSV download). No new SQL is needed for either feature.
+  - NEW drills: Three-Target Tracker (D18) and Four-Target Tracker (D19).
+  - NEW drill: Saccade Sequence Memory (V3). A ring jumps 1 to 7 times in a row and flashes a symbol at each landing,
+    then the answer test: report every symbol in order (or in reverse). Same symbol choices as the Saccade Trainer, plus
+    optional response inhibition (red ring = decoy) and selective attention. A series counts only if every symbol is right
+    (partly right answers are saved too). It continues from the finishing level like the other ladder drills.
+  - NEW drills: Half-Ice 3D: Pass or Hold (D20) and Half-Ice 3D: Who's Open? (D21). First-person view, attackers run set plays across
+    the full width of the ice against defenders that mark, hold zones and shade lanes. Extra points for passing to the player in the
+    most dangerous open spot, and an optional second pass by the receiver. They replace the flat Pass or Hold (D5) and Who's Open (D3),
+    which no longer appear in the workout builder. Old assignments and past results for D3 and D5 still work and still show.
+  - NEW drills: 3D versions of four more hockey drills, first-person view from the puck carrier or the blue line: Remember the Play (D22), Read the Lane (D23), Puck Chase (D24) and Numbers Game (D25). They replace the flat D6, D15, D16 and D17, which no longer appear in the workout builder. Old assignments and past results for those still work and still show. Levels use the same numbers as the flat versions but depth is harder to judge in 3D, so do not compare 3D and flat scores directly.
+  - Pass or Hold 3D (D20) and Who's Open 3D (D21) have a new optional third layer, "shot at the goal". At the start of each round one to four symbols (colour, number, letter or shape) flash one at a time. Each time the second pass is completed, the goal appears with a symbol in each corner and the player shoots at the corner that matches the next symbol in the list (click it or press 1 to 4). The code is red = 1 = A = circle, blue = 2 = B = square, green = 3 = C = triangle, yellow = 4 = D = diamond. By default the number of symbols to remember rises with the level (1 at levels 1-2, 2 at 3-4, 3 at 5-6, 4 at 7-8); it can also be fixed at 1 to 4. The goal corners go from exact (same symbol as the cue, levels 1-2) to coded (all corners show one other kind of symbol, levels 3-5) to mixed code (each corner a different kind: a colour, a number, a letter and a shape; the right one stands for the cue under the code and is never the same kind, levels 6-8); each can also be fixed. The time allowed for the shot can be set from 3 to 15 seconds (default 5). The "coded" setting shows a different kind of symbol in the corners (for example numbers for a colour) and the player translates with a key shown before the round. Turning it on also turns the second pass on. It adds shot results and points but does not change how rounds pass or how levels move.
+  - Saccade Trainer: "What flashes" = arrows, colours, numbers, letters, a combination, or everything.
+  - Peripheral Trainer: 1 to 6 items in a row, items can be dots, colours, numbers, letters or a combination,
+    and the central arrow can come with the first item, with a random item, or after the last one.
+  - Tracker + Colour Code (D11, D12): "Answer in" = colours, numbers, letters or mixed. The answer type is never the
+    same as what flashed, and the answer buttons are shuffled every round.
+  - Half-Ice Puck Chase: optional N-back (1 to 7) with numbers, letters, shapes, colours or a combination.
+  - All of these appear as settings when you build a workout in the admin page, and are saved in the results.
+  - The old single-file BPNY-Training-App.html is NOT updated by this release.
+
+
+PART 1  Supabase (the database)
+  1. supabase.com > your project > SQL Editor > New query.
+  2. Open setup/3-schedule-streaks.sql from this folder, copy ALL of it, paste, press Run.
+  3. It should finish with no error. It does not delete or change any existing athlete, assignment or result.
+     It is safe to run twice.
+  4. Do the same with setup/4-trials.sql (New query, paste all, Run). It adds storage for round-by-round data.
+     Run 3 first if you have not already, then 4. If you already ran 3 earlier, you only need 4.
+
+PART 2  Netlify (the website)
+  1. Netlify > your site > Deploys tab. Drag this whole folder (unzipped, not the zip) onto the "Drag and drop" area.
+  2. If you use the READY zip, config.js is already filled in. If you use the blank zip, put your two values in config.js first.
+
+THEN CHECK
+  Open /admin.html, log in, Setup check > Run check. Every line should say OK (including "Round-by-round storage is installed").
+  Then: Workouts > build one. Calendar > pick an athlete (with consent) > click today. On the athlete page, log in with
+  that athlete's code, Schedule > tap today's session. It should start by itself.
+
+NOTES
+  - If you deploy the website BEFORE running the SQL, the new admin tabs show "One more setup step" and the athlete page may show
+    an error loading the schedule. Running the SQL fixes it.
+  - Assignments made before this update stay and still show for athletes under "Other assignments". They do not count toward streaks.

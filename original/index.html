@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>BPNY Training</title>
+<style>
+  :root{ --bg:#0c0e13; --panel:#141821; --panel2:#1b2029; --line:#262c38; --text:#e9ecf1; --dim:#9aa3b2; --gold:#f3b62d; --good:#3ecf8e; --bad:#e8604c; --blue:#4a90ff; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:19px; }
+  .wrap{ max-width:1100px; margin:0 auto; padding:24px 22px 60px; }
+  h1{ font-size:30px; margin:0 0 6px; } h2{ font-size:24px; margin:26px 0 10px; } h3{ margin:0 0 8px; }
+  .dim{ color:var(--dim); } .small{ font-size:15px; }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin-bottom:16px; }
+  .btn{ background:var(--gold); color:#151515; border:0; border-radius:12px; padding:14px 26px; font-size:19px; font-weight:700; cursor:pointer; }
+  .btn:hover{ filter:brightness(1.08); } .btn:focus-visible,input:focus-visible,select:focus-visible,.day:focus-visible{ outline:3px solid var(--blue); outline-offset:2px; }
+  .btn.ghost{ background:transparent; color:var(--text); border:1px solid var(--line); font-weight:600; }
+  .btn.small{ padding:8px 16px; font-size:16px; border-radius:10px; }
+  .btn.big{ font-size:24px; padding:18px 38px; }
+  .btn[disabled]{ opacity:.5; cursor:default; }
+  input[type=text],select{ font-family:inherit; }
+  input[type=text]{ width:100%; font-size:34px; letter-spacing:.14em; text-transform:uppercase; text-align:center; background:#0f1218; color:var(--text); border:2px solid var(--line); border-radius:14px; padding:16px; }
+  select{ background:#0f1218; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font-size:17px; }
+  .center{ text-align:center; } .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media(max-width:820px){ .grid2{ grid-template-columns:1fr; } }
+  .login{ max-width:560px; margin:8vh auto 0; }
+  .err{ color:var(--bad); min-height:26px; margin:12px 0 0; }
+  .tag{ display:inline-block; font-size:14px; padding:3px 10px; border-radius:999px; border:1px solid var(--line); color:var(--dim); margin-right:6px; }
+  .tag.ok{ color:var(--good); border-color:var(--good); } .tag.late{ color:var(--bad); border-color:var(--bad); }
+  .steps{ display:grid; gap:8px; margin:14px 0; }
+  .step{ display:flex; align-items:center; gap:12px; background:var(--panel2); border-radius:10px; padding:10px 14px; }
+  .step .n{ width:30px; height:30px; border-radius:50%; background:#0f1218; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+  .step.done .n{ background:var(--good); color:#08150f; }
+  .step .nm{ flex:1; min-width:0; }
+  .bar{ position:sticky; top:0; z-index:5; background:rgba(12,14,19,.95); border-bottom:1px solid var(--line); padding:10px 18px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .bar .grow{ flex:1; min-width:200px; }
+  iframe{ width:100%; height:calc(100vh - 76px); min-height:700px; border:0; display:block; background:#0c0e13; }
+  .toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 20px; z-index:20; display:flex; gap:14px; align-items:center; box-shadow:0 8px 30px rgba(0,0,0,.5); max-width:92vw; }
+  .toast.good{ border-color:var(--good); } .toast.warn{ border-color:var(--gold); }
+  [hidden]{ display:none !important; }
+  table{ width:100%; border-collapse:collapse; font-size:16px; } th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); } th{ color:var(--dim); font-weight:600; }
+  .scroll{ overflow-x:auto; }
+  svg text{ fill:var(--dim); font-size:11px; }
+  /* tabs */
+  .tabs{ display:flex; gap:8px; margin:18px 0 16px; flex-wrap:wrap; }
+  .tab{ background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:12px; padding:10px 20px; font-size:18px; cursor:pointer; }
+  .tab.on{ background:var(--gold); color:#151515; border-color:var(--gold); font-weight:700; }
+  /* streak */
+  .bigpct{ font-size:56px; font-weight:800; line-height:1; }
+  .meter{ height:12px; background:#0f1218; border-radius:8px; overflow:hidden; margin:12px 0 6px; } .meter > i{ display:block; height:100%; background:var(--good); }
+  .dots{ display:flex; gap:8px; flex-wrap:wrap; } .dot{ width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:14px; background:#0f1218; border:1px solid var(--line); color:var(--dim); }
+  .dot.done{ background:var(--good); color:#08150f; border-color:var(--good); font-weight:700; } .dot.miss{ border-color:var(--bad); color:var(--bad); } .dot.rest{ opacity:.4; } .dot.today{ border-color:var(--blue); color:var(--blue); }
+  .badges{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+  .badge{ text-align:center; border:1px solid var(--line); border-radius:12px; padding:12px 8px; background:#0f1218; }
+  .badge .ic{ font-size:36px; line-height:1.2; } .badge.lock{ opacity:.45; filter:grayscale(1); } .badge.new{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset; }
+  /* calendar */
+  .cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .ch{ color:var(--dim); font-size:14px; text-align:center; padding:2px 0; }
+  .day{ min-height:96px; background:#10141b; border:1px solid var(--line); border-radius:10px; padding:5px 6px; font-size:14px; position:relative; overflow:hidden; }
+  .day.out{ opacity:.25; } .day.today{ border-color:var(--blue); box-shadow:0 0 0 1px var(--blue) inset; } .day.sel{ background:#1a2230; }
+  .day.click{ cursor:pointer; } .day .dn{ color:var(--dim); }
+  .chip{ display:block; border-radius:6px; padding:2px 6px; margin-top:4px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:#223e57; color:#bfe3ff; }
+  .chip.done{ background:#16402f; color:#8ff0c2; } .chip.miss{ background:#4a2326; color:#ffb3b3; } .chip.lock{ background:#1e2a36; color:#8697a8; }
+  .startpill{ display:block; margin-top:4px; background:var(--gold); color:#151515; border-radius:8px; text-align:center; font-weight:800; padding:4px 0; font-size:15px; }
+  .day.go{ background:#16263a; border-color:var(--blue); cursor:pointer; } .day.go:hover{ background:#1b3150; }
+  @media(max-width:700px){ .day{ min-height:70px; padding:3px; font-size:12px; } .chip{ font-size:11px; padding:1px 3px; } }
+  /* run interstitials */
+  .full{ min-height:100vh; display:flex; flex-direction:column; }
+  .fullbody{ flex:1; display:grid; place-items:center; text-align:center; padding:24px; }
+  .count{ font-size:130px; font-weight:800; color:var(--gold); line-height:1; }
+  .prog{ display:flex; gap:8px; justify-content:center; margin:14px 0; } .prog i{ width:54px; height:8px; border-radius:4px; background:#1e2a36; } .prog i.on{ background:var(--gold); } .prog i.done{ background:var(--good); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="drills-data.js"></script>
+<script src="common.js"></script>
+<script src="charts.js"></script>
+<script>
+(function(){
+  "use strict";
+  var C = window.BPNYC, H = window.BPNYCH, esc = C.esc, api = null, app = document.getElementById("app");
+  var me = null, prog = null, week = [], monthCache = {}, results = null, extras = [], run = null, hz = null, pendingKey = "bpny-pending-v1";
+  var view = "home", cal = { y: 0, m: 0, sel: null }, cyc = { y: 0, m: 0 }, progDrill = "";
+  var STEP_MS = 1000;                      // one countdown tick (tests may shorten it)
+  if(typeof window.__BPNY_TICK === "number") STEP_MS = window.__BPNY_TICK;
+
+  function $(id){ return document.getElementById(id); }
+  function today(){ return C.dateStr(); }
+  function toast(msg, cls, ms){
+    var old = document.querySelector(".toast"); if(old) old.remove();
+    var t = document.createElement("div"); t.className = "toast " + (cls || ""); t.textContent = msg; document.body.appendChild(t);
+    if(ms !== 0) setTimeout(function(){ if(t.parentNode) t.remove(); }, ms || 3500);
+    return t;
+  }
+  function pend(){ try{ return JSON.parse(localStorage.getItem(pendingKey) || "[]"); }catch(e){ return []; } }
+  function setPend(a){ try{ localStorage.setItem(pendingKey, JSON.stringify(a)); }catch(e){} }
+  function seen(drill){ try{ return localStorage.getItem("bpny-seen-" + drill) === "1"; }catch(e){ return false; } }
+  function markSeen(drill){ try{ localStorage.setItem("bpny-seen-" + drill, "1"); }catch(e){} }
+  function dName(id){ var d = C.drillById(id); return d ? d.name : id; }
+  function parseD(s){ var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function longDay(s){ return parseD(s).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); }
+  function toggleFs(){ var el = document.documentElement; if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen(); }
+
+  /* ---------- login ---------- */
+  function showNotSetUp(){
+    app.innerHTML = "<div class='wrap'><div class='panel login center'><h1>Not set up yet</h1><p class='dim'>This site has not been connected to its database. The admin needs to fill in config.js (see SETUP-GUIDE.txt).</p></div></div>";
+  }
+  function showLogin(msg){
+    app.innerHTML = "<div class='wrap'><div class='panel login'><div class='center'><h1>BPNY Training</h1><p class='dim'>Type the code your coach gave you.</p></div>" +
+      "<form id='f' autocomplete='off'><input id='code' type='text' maxlength='14' placeholder='XXXX-XXXX-XXXX' spellcheck='false' autocapitalize='characters' aria-label='Your code'>" +
+      "<div class='err' id='err' role='alert'>" + esc(msg || "") + "</div>" +
+      "<div class='center' style='margin-top:14px'><button class='btn' id='go' type='submit'>Continue</button></div></form>" +
+      "<p class='dim small center' style='margin-top:22px'>Only your coach can see your scores. Do not share your code.</p></div></div>";
+    $("code").focus();
+    $("code").addEventListener("input", function(e){
+      var v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12), o = "";
+      for(var i = 0; i < v.length; i++){ if(i === 4 || i === 8) o += "-"; o += v[i]; }
+      e.target.value = o;
+    });
+    $("f").addEventListener("submit", async function(ev){
+      ev.preventDefault();
+      var code = $("code").value; if(code.replace(/[^A-Z0-9]/g, "").length !== 12){ $("err").textContent = "The code has 12 letters and numbers."; return; }
+      $("go").disabled = true; $("err").textContent = "";
+      try{
+        if(!(await api.hasSession())) await api.signInAnon();
+        var r = await api.redeem(code);
+        if(r && r.ok){ view = "home"; await loadHome(); return; }
+        var why = r && r.reason;
+        $("err").textContent = why === "too_many_tries" ? "Too many tries. Wait 15 minutes and try again." :
+          why === "inactive" ? "This account is switched off. Ask your coach." :
+          why === "no_consent" ? "Your coach has not recorded parent consent yet. Ask your coach." :
+          "That code is not right. Check it and try again.";
+      }catch(e){ $("err").textContent = "Could not connect. Check the internet and try again. (" + e.message + ")"; }
+      $("go").disabled = false;
+    });
+  }
+
+  /* ---------- data ---------- */
+  function sessionsOn(list, k){ return list.filter(function(s){ return s.session_date === k; }); }
+  function sessDone(s){ return s.done === true || (s.steps.length > 0 && s.steps.every(function(x, i){ return (s.done_steps || []).indexOf(i) >= 0; })); }
+  function nextStep(s){ for(var i = 0; i < s.steps.length; i++){ if((s.done_steps || []).indexOf(i) < 0) return i; } return -1; }
+  async function loadWeek(){
+    var t = parseD(today());
+    try{ week = await api.schedule(C.dateStr(H.addDays(t, -6)), C.dateStr(H.addDays(t, 21))); }catch(e){ toast("Could not load your schedule: " + e.message, "warn", 6000); }
+  }
+  async function loadMonth(y, m, force){
+    var key = y + "-" + m; if(!force && monthCache[key]) return monthCache[key];
+    var from = C.dateStr(new Date(y, m, 1)), to = C.dateStr(new Date(y, m + 1, 0));
+    try{ monthCache[key] = await api.schedule(from, to); }catch(e){ toast("Could not load the calendar: " + e.message, "warn", 6000); monthCache[key] = monthCache[key] || []; }
+    return monthCache[key];
+  }
+  async function loadAll(){
+    var r = await Promise.all([api.progress(today()), api.assignments()]);
+    prog = r[0]; extras = r[1] || [];
+    await loadWeek(); monthCache = {}; results = null;
+  }
+  async function loadHome(){
+    try{
+      me = await api.profile();
+      if(!me){ showLogin(); return; }
+      await loadAll();
+    }catch(e){ toast("Could not load your training: " + e.message, "warn", 6000); if(!me){ showLogin(); return; } }
+    await flush();
+    render();
+  }
+  async function flush(){
+    var q = pend(); if(!q.length || !api) return;
+    var keep = [];
+    for(var i = 0; i < q.length; i++){
+      try{ var r = await api.submit(q[i]); if(!(r && r.ok)) keep.push(q[i]); }catch(e){ keep.push(q[i]); }
+    }
+    setPend(keep);
+  }
+
+  /* ---------- shell + tabs ---------- */
+  function shell(inner){
+    var p = pend().length;
+    return "<div class='wrap'><div class='row' style='justify-content:space-between'><div><h1>Hi " + esc(me.name) + "</h1><div class='dim'>Your training</div></div>" +
+      "<div class='row'><button class='btn ghost small' id='fs'>Full screen</button><button class='btn ghost small' id='out'>Sign out</button></div></div>" +
+      "<div class='tabs' role='tablist'>" + [["home", "Home"], ["schedule", "Schedule"], ["progress", "Progress"]].map(function(t){ return "<button class='tab" + (view === t[0] ? " on" : "") + "' role='tab' data-tab='" + t[0] + "'>" + t[1] + "</button>"; }).join("") + "</div>" +
+      (p ? "<div class='panel' style='border-color:var(--gold)'>" + p + " result(s) are saved on this device and will upload when the internet works. <button class='btn small' id='retry' style='margin-left:10px'>Try now</button></div>" : "") +
+      inner + "</div>";
+  }
+  function wireShell(){
+    $("out").addEventListener("click", async function(){ try{ await api.signOut(); }catch(e){} me = null; showLogin(); });
+    $("fs").addEventListener("click", toggleFs);
+    var rb = $("retry"); if(rb) rb.addEventListener("click", async function(){ await flush(); render(); });
+    Array.prototype.forEach.call(app.querySelectorAll("[data-tab]"), function(b){ b.addEventListener("click", function(){ view = b.getAttribute("data-tab"); render(); }); });
+  }
+  function render(){
+    if(!me){ showLogin(); return; }
+    if(view === "schedule") return renderSchedule();
+    if(view === "progress") return renderProgress();
+    renderHome();
+  }
+
+  /* ---------- home ---------- */
+  function streakCard(){
+    var st = prog && prog.streak || {}, pct = st.pct;
+    var dots = "", t0 = parseD(today());
+    for(var i = -6; i <= 0; i++){
+      var d = H.addDays(t0, i), k = C.dateStr(d), ss = sessionsOn(week, k), wd = "SMTWTFS".charAt(d.getDay()), cls = "rest", txt = wd;
+      if(ss.length){ var all = ss.every(sessDone); if(all){ cls = "done"; txt = "✓"; } else if(k === today()){ cls = "today"; } else { cls = "miss"; txt = "✗"; } }
+      dots += "<div class='dot " + cls + "' title='" + esc(k) + "'>" + txt + "</div>";
+    }
+    return "<div class='panel'><div class='dim small'>STREAK &middot; LAST 4 WEEKS</div>" +
+      (pct === null || pct === undefined ? "<div class='bigpct' id='pct'>&ndash;</div><div class='dim'>No sessions scheduled in the last 4 weeks yet.</div>" :
+        "<div class='row' style='margin-top:6px'><span style='font-size:48px'>&#128293;</span><div><div class='bigpct' id='pct'>" + esc(pct) + "%</div><div class='dim'>" + esc(st.done) + " of " + esc(st.sched) + " scheduled sessions done</div></div></div><div class='meter'><i style='width:" + Math.max(0, Math.min(100, pct)) + "%'></i></div>") +
+      "<p class='dim small' style='margin:6px 0 12px'>Only days with a scheduled session count. A missed session lowers the number, but it never resets to zero.</p>" +
+      "<div class='dim small' style='margin-bottom:6px'>Last 7 days (faded = rest day)</div><div class='dots'>" + dots + "</div></div>";
+  }
+  function todayCard(){
+    var k = today(), ss = sessionsOn(week, k), h = "<div class='panel'><div class='dim small'>TODAY &middot; " + esc(longDay(k)) + "</div>";
+    if(!ss.length){
+      var nxt = week.filter(function(s){ return s.session_date > k; })[0];
+      return h + "<h3 style='margin-top:6px'>Rest day</h3><div class='dim'>Nothing scheduled today." + (nxt ? " Next: <b>" + esc(nxt.title) + "</b> on " + esc(longDay(nxt.session_date)) + "." : "") + "</div></div>";
+    }
+    ss.forEach(function(s, si){
+      var all = sessDone(s), done = s.done_steps || [];
+      h += "<div style='margin-top:8px'><div class='row' style='justify-content:space-between'><h3>" + esc(s.title) + (all ? " <span class='tag ok'>Done</span>" : "") + "</h3>" +
+        (all ? "" : "<button class='btn' data-run='" + esc(s.id) + "'>" + (done.length ? "Continue" : "Start") + "</button>") + "</div>";
+      if(s.note) h += "<div class='dim'>" + esc(s.note) + "</div>";
+      h += "<div class='steps'>" + s.steps.map(function(x, i){ var dn = done.indexOf(i) >= 0; return "<div class='step" + (dn ? " done" : "") + "'><div class='n'>" + (dn ? "&#10003;" : (i + 1)) + "</div><div class='nm'>" + esc(dName(x.drill)) + "</div></div>"; }).join("") + "</div></div>";
+    });
+    return h + "</div>";
+  }
+  function badgesCard(){
+    var earned = {}; ((prog && prog.badges) || []).forEach(function(b){ earned[b.key] = b.earned_at; });
+    var rw = (prog && prog.rewards) || {};
+    return "<div class='panel'><h3>Badges</h3><div class='badges'>" + H.BADGES.map(function(b){
+      var got = !!earned[b.key];
+      return "<div class='badge" + (got ? "" : " lock") + "' title='" + esc(b.how) + "'><div class='ic'>" + b.icon + "</div><div class='small'>" + esc(b.name) + "</div>" + (rw[b.key] ? "<div class='small dim' style='margin-top:4px'>Reward: " + esc(rw[b.key]) + "</div>" : "") + "</div>";
+    }).join("") + "</div><p class='dim small' style='margin:10px 0 0'>Hover or tap a badge to see how to earn it.</p></div>";
+  }
+  function extrasCard(){
+    if(!extras.length) return "";
+    var h = "<h2>Other assignments</h2>";
+    extras.forEach(function(a, ai){
+      var done = a.done_steps || [], all = a.steps.length > 0 && a.steps.every(function(s, i){ return done.indexOf(i) >= 0; });
+      h += "<div class='panel'><div class='row' style='justify-content:space-between'><div><b style='font-size:23px'>" + esc(a.title) + "</b> " + (all ? "<span class='tag ok'>Done</span>" : "") + "</div>" +
+        "<button class='btn' data-xrun='" + ai + "'>" + (all ? "Do it again" : (done.length ? "Continue" : "Start")) + "</button></div>" +
+        (a.note ? "<div class='dim' style='margin-top:6px'>" + esc(a.note) + "</div>" : "") + "<div class='steps'>" +
+        a.steps.map(function(s, i){ var isDone = done.indexOf(i) >= 0; return "<div class='step" + (isDone ? " done" : "") + "'><div class='n'>" + (isDone ? "&#10003;" : (i + 1)) + "</div><div class='nm'>" + esc(dName(s.drill)) + "</div><button class='btn ghost small' data-xplay='" + ai + ":" + i + "'>Play</button></div>"; }).join("") + "</div></div>";
+    });
+    return h;
+  }
+  function renderHome(){
+    app.innerHTML = shell("<div class='grid2'>" + streakCard() + todayCard() + "</div>" + badgesCard() + extrasCard() +
+      "<p class='dim small'>Tip: use a big screen, sit the same distance away each time, and close other tabs. Press Full screen before you start.</p>");
+    wireShell();
+    Array.prototype.forEach.call(app.querySelectorAll("[data-run]"), function(b){ b.addEventListener("click", function(){ var s = week.filter(function(x){ return x.id === b.getAttribute("data-run"); })[0]; if(s) startSession(s); }); });
+    Array.prototype.forEach.call(app.querySelectorAll("[data-xrun]"), function(b){ b.addEventListener("click", function(){ var a = extras[+b.getAttribute("data-xrun")]; if(a){ if(sessDone(a)) a.done_steps = []; startSession(a); } }); });
+    Array.prototype.forEach.call(app.querySelectorAll("[data-xplay]"), function(b){ b.addEventListener("click", function(){ var p = b.getAttribute("data-xplay").split(":"); startSession(extras[+p[0]], +p[1], true); }); });
+  }
+
+  /* ---------- schedule (calendar) ---------- */
+  async function renderSchedule(){
+    if(!cal.y){ var n = parseD(today()); cal.y = n.getFullYear(); cal.m = n.getMonth(); cal.sel = today(); }
+    var list = await loadMonth(cal.y, cal.m), tk = today();
+    var grid = H.monthGrid(cal.y, cal.m, function(k){
+      var ss = sessionsOn(list, k), html = "", cls = "";
+      ss.forEach(function(s){
+        var done = sessDone(s), c = "chip";
+        if(done) c += " done"; else if(k < tk) c += " miss"; else if(k > tk) c += " lock";
+        html += "<span class='" + c + "'>" + (done ? "✓ " : "") + esc(s.title) + "</span>";
+      });
+      var go = k === tk && ss.some(function(s){ return !sessDone(s); });
+      if(go){ html += "<span class='startpill'>▶ Start</span>"; cls += " go"; }
+      if(k === tk) cls += " today"; if(k === cal.sel) cls += " sel"; if(ss.length) cls += " click";
+      return { cls: cls, html: html };
+    });
+    app.innerHTML = shell("<div class='panel'><div class='row' style='justify-content:space-between;margin-bottom:10px'><button class='btn ghost small' id='pm' aria-label='Previous month'>&larr;</button><h3 style='margin:0'>" + esc(H.monthName(cal.y, cal.m)) + "</h3><button class='btn ghost small' id='nm' aria-label='Next month'>&rarr;</button></div>" + grid +
+      "<p class='small dim' style='margin:12px 0 0'><span class='chip done' style='display:inline-block'>✓ done</span> <span class='chip miss' style='display:inline-block'>missed</span> <span class='chip lock' style='display:inline-block'>later</span> &nbsp; Tap today's session to start it. It begins right away.</p></div><div id='detail'></div>");
+    wireShell(); renderDetail(list);
+    $("pm").addEventListener("click", function(){ cal.m--; if(cal.m < 0){ cal.m = 11; cal.y--; } renderSchedule(); });
+    $("nm").addEventListener("click", function(){ cal.m++; if(cal.m > 11){ cal.m = 0; cal.y++; } renderSchedule(); });
+    app.querySelector(".cal").addEventListener("click", function(e){
+      var d = e.target.closest(".day"); if(!d || !d.getAttribute("data-k")) return;
+      var k = d.getAttribute("data-k"), ss = sessionsOn(list, k);
+      if(k === tk){ var s = ss.filter(function(x){ return !sessDone(x); })[0]; if(s){ startSession(s); return; } }
+      cal.sel = k; renderSchedule();
+    });
+  }
+  function renderDetail(list){
+    var k = cal.sel, el = $("detail"); if(!k || !el) return;
+    var ss = sessionsOn(list, k), tk = today(), h = "<div class='panel'><div class='dim small'>" + esc(longDay(k)) + "</div>";
+    if(!ss.length) h += "<div class='dim' style='margin-top:6px'>Nothing scheduled this day.</div>";
+    ss.forEach(function(s){
+      var done = sessDone(s);
+      h += "<h3 style='margin-top:8px'>" + esc(s.title) + " " + (done ? "<span class='tag ok'>Done</span>" : k < tk ? "<span class='tag late'>Missed</span>" : k > tk ? "<span class='tag'>Opens on the day</span>" : "") + "</h3><div class='dim small'>" + s.steps.map(function(x){ return esc(dName(x.drill)); }).join(" &rarr; ") + "</div>";
+    });
+    el.innerHTML = h + "</div>";
+  }
+
+  /* ---------- progress (graphs) ---------- */
+  async function loadResults(){
+    if(results) return results;
+    try{ results = await api.results(null, 600); }catch(e){ toast("Could not load your results: " + e.message, "warn", 6000); results = []; }
+    return results;
+  }
+  function fmtV(v, u){ if(v === null || v === undefined) return "&ndash;"; var n = Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10; return esc(n) + (u ? " " + esc(u) : ""); }
+  function baselinePanel(rs){
+    var rows = rs.filter(function(r){ return r.drill === "baseline-battery"; }), gs = C.baselineGroups(rows);
+    var h = "<div class='panel'><h3>3 &middot; Baseline retests</h3>";
+    if(!gs.length) return h + "<p class='dim small'>No baseline results yet. After you retake the Baseline Battery, your new scores are compared with the earlier ones here.</p></div>";
+    var word = { better: "<span style='color:var(--good)'>&#9650; better</span>", worse: "<span style='color:var(--bad)'>&#9660; worse</span>", same: "<span class='dim'>&#9644; about the same</span>" };
+    gs.forEach(function(g){
+      h += "<h4 style='margin:14px 0 4px'>" + (g.method === "stair" ? "Staircase version" : "Fixed-difficulty version") + (g.mode === "short" ? " (short)" : "") + " &middot; " + g.n + " time" + (g.n === 1 ? "" : "s") + ", latest " + esc(new Date(g.latestAt).toLocaleDateString()) + "</h4>";
+      if(g.n < 2){ h += "<p class='dim small'>Only one result so far. Retest to see how you changed.</p>"; return; }
+      var tests = {}, order = []; g.metrics.forEach(function(m){ if(m.n > 1){ if(!tests[m.test]){ tests[m.test] = []; order.push(m.test); } tests[m.test].push(m); } });
+      order.forEach(function(t){
+        h += "<table><thead><tr><th>" + esc(t) + "</th><th>Now</th><th>Last time</th><th>Change</th><th>First time</th><th>Change</th></tr></thead><tbody>" + tests[t].map(function(m){
+          return "<tr><td>" + esc(m.label) + "</td><td><b>" + fmtV(m.latest, m.unit) + "</b></td><td>" + fmtV(m.prev, m.unit) + "</td><td>" + (m.vsPrev ? word[m.vsPrev] : "") + "</td><td>" + (m.first !== null ? fmtV(m.first, m.unit) : "&ndash;") + "</td><td>" + (m.first !== null ? word[m.vsFirst] : "") + "</td></tr>";
+        }).join("") + "</tbody></table>";
+      });
+    });
+    return h + "<p class='dim small'>Small differences between two tests can be normal day-to-day variation (sleep, mood, device). Trust the trend over several retests more than any single change. &quot;About the same&quot; means a change of about 3% or less (2 points for percentages; counts must match exactly).</p></div>";
+  }
+  async function renderProgress(){
+    app.innerHTML = shell("<div class='panel dim'>Loading your results...</div>"); wireShell();
+    var rs = await loadResults();
+    if(!cyc.y){ var n = parseD(today()); cyc.y = n.getFullYear(); cyc.m = n.getMonth(); }
+    var drills = {}, order = []; rs.forEach(function(r){ if(r.payload && r.payload.accuracy !== null && r.payload.accuracy !== undefined && !drills[r.drill]){ drills[r.drill] = 1; order.push(r.drill); } });
+    if(!progDrill || !drills[progDrill]) progDrill = order[0] || "";
+    var rows = rs.filter(function(r){ return r.drill === progDrill && r.payload && r.payload.accuracy !== null && r.payload.accuracy !== undefined; }).slice(-40);
+    var h = "<div class='panel'><h3>1 &middot; One drill, run by run</h3>" +
+      (order.length ? "<div class='row' style='margin-bottom:10px'><label for='pd' class='dim small'>Drill</label><select id='pd'>" + order.map(function(d){ return "<option value='" + esc(d) + "'" + (d === progDrill ? " selected" : "") + ">" + esc(dName(d)) + "</option>"; }).join("") + "</select></div><div id='dual'>" + H.dualChart(rows, {}) + "</div>" : "<p class='dim'>Finish a drill and your graph will appear here.</p>") + "</div>";
+    h += "<div class='panel'><h3>2 &middot; All drills across the month</h3><div class='row' style='justify-content:space-between;margin-bottom:8px'><button class='btn ghost small' id='cpm' aria-label='Previous month'>&larr;</button><b>" + esc(H.monthName(cyc.y, cyc.m)) + "</b><button class='btn ghost small' id='cnm' aria-label='Next month'>&rarr;</button></div>" +
+      H.cycleChart(rs, cyc.y, cyc.m, dName) + H.cycleTable(rs, cyc.y, cyc.m, dName) + "</div>";
+    h += baselinePanel(rs);
+    app.innerHTML = shell(h); wireShell();
+    var pd = $("pd"); if(pd) pd.addEventListener("change", function(){ progDrill = pd.value; renderProgress(); });
+    $("cpm").addEventListener("click", function(){ cyc.m--; if(cyc.m < 0){ cyc.m = 11; cyc.y--; } renderProgress(); });
+    $("cnm").addEventListener("click", function(){ cyc.m++; if(cyc.m > 11){ cyc.m = 0; cyc.y++; } renderProgress(); });
+  }
+
+  /* ---------- running a session ---------- */
+  function startSession(s, onlyStep, one){
+    if(!s || !s.steps || !s.steps.length) return;
+    var i = (onlyStep !== undefined) ? onlyStep : nextStep(s);
+    if(i < 0) i = 0;
+    run = { s: s, i: i, one: !!one, timer: null, newBadges: [], offline: false, startedAt: 0, saved: false, drill: null, settings: null };
+    hz = null; C.estimateHz().then(function(v){ hz = v; });
+    countdown(3, "Starting");
+  }
+  function clearT(){ if(run && run.timer){ clearInterval(run.timer); run.timer = null; } }
+  function progHtml(){ return "<div class='prog'>" + run.s.steps.map(function(_, j){ return "<i class='" + ((run.s.done_steps || []).indexOf(j) >= 0 && j !== run.i ? "done" : j === run.i ? "on" : "") + "'></i>"; }).join("") + "</div>"; }
+  function stopRun(){ clearT(); run = null; loadHome(); }
+  function countdown(secs, label, summary){
+    clearT();
+    var step = run.s.steps[run.i], d = C.drillById(step.drill), n = secs;
+    app.innerHTML = "<div class='full'><div class='bar'><div class='grow'><b>" + esc(run.s.title) + "</b> <span class='dim'>drill " + (run.i + 1) + " of " + run.s.steps.length + "</span></div><button class='btn ghost small' id='stop'>Stop session</button></div>" +
+      "<div class='fullbody'><div>" + progHtml() + (summary ? "<div class='panel' style='display:inline-block;border-color:var(--good)'>" + summary + "</div><div style='height:14px'></div>" : "") +
+      "<div class='dim'>" + esc(label) + ": <b style='color:var(--text)'>" + esc(d ? d.name : step.drill) + "</b></div><div class='count' id='cd' aria-live='polite'>" + n + "</div><div class='row' style='justify-content:center;margin-top:18px'><button class='btn' id='now'>Start now</button></div></div></div></div>";
+    $("stop").addEventListener("click", stopRun);
+    $("now").addEventListener("click", function(){ clearT(); play(); });
+    run.timer = setInterval(function(){ n--; if(n <= 0){ clearT(); play(); } else $("cd").textContent = n; }, STEP_MS);
+  }
+  async function play(){
+    var s = run.s, step = s.steps[run.i], d = C.drillById(step.drill), rr = run;
+    if(!d){ toast("That drill is not available.", "warn"); stopRun(); return; }
+    if(!results) await loadResults();
+    if(run !== rr) return;                                // stopped while loading
+    var hist = (results || []).concat(pend().map(function(it){ return { drill: it.drill, payload: it.payload, meta: it.meta, created_at: it.client_ts }; }));
+    var cr = C.carry(d.id, step.settings || {}, hist, step);
+    run.carried = cr.carried;
+    var note = cr.carried.length ? " &middot; <span style='color:var(--good)'>starting at " + cr.carried.map(function(c){ return (c.id === "optTrackLevel" ? "tracking " : c.id === "optMemLevel" ? "memory " : "") + "level " + c.to; }).join(", ") + " (where you finished last time)</span>" : "";
+    run.drill = d; run.settings = cr.settings; run.startedAt = Date.now(); run.saved = false;
+    var auto = seen(d.id);
+    app.innerHTML = "<div class='bar'><button class='btn ghost small' id='back'>&larr; Stop</button><div class='grow'><b>" + esc(s.title) + "</b> <span class='dim'>drill " + (run.i + 1) + " of " + s.steps.length + " &middot; " + esc(d.name) + note + "</span></div><div class='dim small'>Your result saves by itself when the drill ends.</div><button class='btn ghost small' id='fs2'>Full screen</button></div>" +
+      "<iframe id='fr' allow='fullscreen; autoplay' title='" + esc(d.name) + "' src='drills/" + esc(d.file) + "'></iframe>";
+    $("back").addEventListener("click", function(){ if(run && !run.saved && !window.confirm("Stop here? This drill's result will not be saved.")) return; stopRun(); });
+    $("fs2").addEventListener("click", toggleFs);
+    var f = $("fr");
+    f.addEventListener("load", function(){ try{ f.contentWindow.postMessage({ bpnyConfig: true, settings: run.settings, autostart: auto }, "*"); }catch(e){} });
+    markSeen(d.id);
+  }
+  window.addEventListener("message", async function(ev){
+    var f = $("fr"); if(!run || !f || ev.source !== f.contentWindow) return;
+    var m = ev.data; if(!m || m.bpny !== true || !m.payload || run.saved) return;
+    run.saved = true;
+    var r0 = run, item = { assignment: r0.s.id, step: r0.i, drill: r0.drill.id, payload: m.payload, meta: Object.assign(C.deviceMeta(hz), { sec: Math.round((Date.now() - r0.startedAt) / 1000), settings: r0.settings, carried: r0.carried || [] }), client_ts: new Date().toISOString() };
+    var ok = false, resp = null;
+    try{ resp = await api.submit(item); ok = !!(resp && resp.ok); }catch(e){ ok = false; }
+    if(!ok){ var q = pend(); q.push(item); setPend(q.slice(-200)); r0.offline = true; }
+    if(run !== r0) return;                                // the athlete stopped while saving
+    if(resp && resp.new_badges && resp.new_badges.length) resp.new_badges.forEach(function(b){ if(r0.newBadges.indexOf(b) < 0) r0.newBadges.push(b); });
+    if(results) results.push({ drill: item.drill, payload: item.payload, meta: item.meta, created_at: item.client_ts });
+    var s = r0.s, done = s.done_steps || []; if(done.indexOf(r0.i) < 0) done.push(r0.i); s.done_steps = done;
+    var p = m.payload, bits = [];
+    if(p.accuracy !== null && p.accuracy !== undefined) bits.push(esc(p.accuracy) + "% " + esc((p.accuracyLabel || "correct").replace(/ ?%$/, "")));
+    if(p.level !== undefined && p.levelLabel) bits.push(esc(p.levelLabel) + ": " + esc(p.level));
+    var summary = "<b>Result " + (ok ? "saved" : "kept on this device") + ".</b>" + (bits.length ? " " + bits.join(" &middot; ") : "");
+    if(r0.drill.id === "baseline-battery" && results){ var bl = C.baselineLine(results.filter(function(r){ return r.drill === "baseline-battery"; })); if(bl) summary += "<br><span class='small'>" + esc(bl) + " See the Progress tab for details.</span>"; }
+    var nxt = nextStep(s);
+    if(r0.one){ finishScreen(summary, true); return; }
+    if(nxt >= 0){ r0.i = nxt; countdown(5, "Next", summary); } else finishScreen(summary, false);
+  });
+  async function finishScreen(summary, one){
+    clearT();
+    var nb = run ? run.newBadges.slice() : [], offline = run && run.offline;
+    app.innerHTML = "<div class='full'><div class='fullbody'><div><div style='font-size:64px'>&#9989;</div><h1>" + (one ? "Drill saved" : "Session complete") + "</h1><p class='dim'>" + summary + "</p><div id='fin'></div><div style='margin-top:18px'><button class='btn big' id='home'>Back to my schedule</button></div></div></div></div>";
+    $("home").addEventListener("click", function(){ run = null; view = "home"; loadHome(); });
+    try{
+      if(!offline){ await flush(); var p = await api.progress(today()); if(p){ prog = p; }
+        var st = prog && prog.streak, el = $("fin"); if(!el) return;
+        var h = "";
+        if(st && st.pct !== null && st.pct !== undefined) h += "<p>Streak (last 4 weeks): <b style='color:var(--good)'>" + esc(st.pct) + "%</b> <span class='dim small'>(" + esc(st.done) + " of " + esc(st.sched) + " scheduled sessions)</span></p>";
+        if(nb.length) h += "<p><b>New badge" + (nb.length > 1 ? "s" : "") + ":</b></p><div class='badges' style='max-width:520px;margin:0 auto'>" + nb.map(function(k){ var b = H.badgeByKey(k); return b ? "<div class='badge new'><div class='ic'>" + b.icon + "</div><div class='small'>" + esc(b.name) + "</div></div>" : ""; }).join("") + "</div>";
+        el.innerHTML = h;
+      } else { var e2 = $("fin"); if(e2) e2.innerHTML = "<p class='dim small'>Your result will upload when the internet works. Your streak will update then.</p>"; }
+    }catch(e){}
+  }
+
+  /* ---------- start ---------- */
+  (async function init(){
+    api = C.makeApi("athlete");
+    if(!api){ showNotSetUp(); return; }
+    try{
+      if(await api.hasSession()){ await loadHome(); return; }
+    }catch(e){}
+    showLogin();
+  })();
+})();
+</script>
+</body>
+</html>
