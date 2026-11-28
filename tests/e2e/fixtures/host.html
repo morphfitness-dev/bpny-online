@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Drill host (tests)</title>
+<body style="margin:0">
+<!-- Stands in for the athlete page: loads one drill, sends it settings like index.html does, records what it reports. -->
+<iframe id="fr" style="width:1280px;height:760px;border:0"></iframe>
+<script>
+  window.__msgs = [];
+  var q = new URLSearchParams(location.search), f = document.getElementById("fr");
+  window.addEventListener("message", function(e){ if(e.source === f.contentWindow && e.data && e.data.bpny) window.__msgs.push(e.data); });
+  f.addEventListener("load", function(){
+    f.contentWindow.postMessage({ bpnyConfig: true, settings: JSON.parse(q.get("s") || "{}"), autostart: q.get("auto") !== "0" }, location.origin);
+  });
+  f.src = q.get("d");
+</script>
+</body>
