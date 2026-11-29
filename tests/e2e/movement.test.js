@@ -98,6 +98,44 @@ test("Rule Switch with 2 spots: opposite is the other side", async () => {
   await ctx.close();
 });
 
+test("Saccade Spots: demo run; the answer is the flashed symbol's spot; delay and flash follow V1's ladder", async () => {
+  const { ctx, msgs, errors } = await demoRun("move-saccade-spots", { optTrials: "16", optLevel: "4", optStim: "mix" });
+  const p = commonChecks("move-saccade-spots", msgs, 16, errors);
+  const DEL = [650, 600, 550, 500, 450, 400, 350, 300, 260, 225];
+  for (const r of p.trials) {
+    assert.equal(r.expected, r.target);
+    assert.equal(r.delayMs, DEL[r.level - 1]);
+    assert.equal(r.flashMs, Math.round(117 - (r.level - 1) * 67 / 9));
+    assert.ok(["arrow", "colour", "number", "letter"].includes(r.symbol));
+  }
+  await ctx.close();
+});
+
+test("Stop and Go: demo run; green = go to its side's front spot, red or changing = stay", async () => {
+  const { ctx, msgs, errors } = await demoRun("move-stop-and-go", { optTrials: "20", optLevel: "6" });
+  const p = commonChecks("move-stop-and-go", msgs, 20, errors);
+  for (const r of p.trials) {
+    assert.equal(r.expected, r.kind === "go" ? (r.side === "left" ? "red" : "blue") : "stay");
+    if (r.kind === "change") assert.ok(r.changeDelayMs >= 100);
+  }
+  assert.equal(p.extras.spots, 2);
+  assert.ok(p.trials.some((r) => r.kind === "change"), "level 6+ has changing shapes");
+  await ctx.close();
+});
+
+test("Numbers Game: demo run; the answer matches the counts in the zone(s)", async () => {
+  for (const level of ["1", "6"]) {
+    const { ctx, msgs, errors } = await demoRun("move-numbers-game", { optTrials: "10", optLevel: level });
+    const p = commonChecks("move-numbers-game", msgs, 10, errors);
+    for (const r of p.trials) {
+      if (r.zones === 1) assert.equal(r.expected, r.slotAttackers > r.slotDefenders ? "red" : r.slotAttackers === r.slotDefenders ? "blue" : "green");
+      else { assert.notEqual(r.leftAdvantage, r.rightAdvantage); assert.equal(r.expected, r.leftAdvantage > r.rightAdvantage ? "red" : "blue"); }
+      assert.equal(r.lookMs, [2200, 1900, 1600, 1400, 1200, 1500, 1250, 1000, 800, 600][r.level - 1]);
+    }
+    await ctx.close();
+  }
+});
+
 /* The engine's decisions, driven with hand-made samples (as a camera would send them). */
 test("engine: false start, right, wrong, timeout, stay cues, moving before GO, multi-step", async () => {
   const { ctx, page, fr, errors } = await open("move-colour-spots", { optInput: "demo", optTrials: "24", optLevel: "1", optSpots: "4", optSens: "6" });

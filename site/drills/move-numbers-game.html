@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Numbers Game (camera, trial)</title>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="move-kit.js"></script>
+<script>
+/* Movement: Numbers Game. The Numbers Game (D17 / D25) answered with the body. An overhead play flashes up
+   (net at the top, so left and right match the athlete's). Levels 1-5: in the SLOT, overload, even or
+   outnumbered? = three labelled spots. Levels 6-10: which zone (left or right) has the bigger advantage for the
+   attackers? = the left or right front spot. Players, look times and answer times follow D17's level table. */
+(function(){
+  "use strict";
+  var LEVELS = [   // from D17: attackers, defenders, ms the play is visible, zones asked about, answer time (s)
+    { att: 4, defs: 3, ms: 2200, zones: 1, time: 10 }, { att: 4, defs: 4, ms: 1900, zones: 1, time: 9 },
+    { att: 5, defs: 4, ms: 1600, zones: 1, time: 8 },  { att: 5, defs: 5, ms: 1400, zones: 1, time: 8 },
+    { att: 5, defs: 5, ms: 1200, zones: 1, time: 7 },  { att: 5, defs: 5, ms: 1500, zones: 2, time: 7 },
+    { att: 5, defs: 5, ms: 1250, zones: 2, time: 6 },  { att: 5, defs: 5, ms: 1000, zones: 2, time: 6 },
+    { att: 5, defs: 5, ms: 800,  zones: 2, time: 5 },  { att: 5, defs: 5, ms: 600,  zones: 2, time: 5 }
+  ];
+  // rink in feet, seen from above with the net at the TOP: x across (0-85), y from the end boards (0) to the centre line (100)
+  var RINK = { w: 85, l: 100 }, SLOT = { x0: 22, x1: 63, y0: 16, y1: 50, name: "SLOT" };
+  var LEFTZ = { x0: 4, x1: 38, y0: 30, y1: 66, name: "LEFT" }, RIGHTZ = { x0: 47, x1: 81, y0: 30, y1: 66, name: "RIGHT" };
+  var ANSWER1 = ["red", "blue", "green"];   // overload, even, outnumbered
+  var NAME1 = { red: "MORE\nATTACKERS", blue: "EVEN", green: "MORE\nDEFENDERS" }, NAME2 = { red: "LEFT\nZONE", blue: "RIGHT\nZONE" };
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  function ri(a, b){ return Math.floor(rnd(a, b + 1)); }
+  function inZone(p, z, m){ return p.x > z.x0 - m && p.x < z.x1 + m && p.y > z.y0 - m && p.y < z.y1 + m; }
+  // place `n` players inside zone z, or (z = null) outside every zone in `zones`, keeping 5 ft apart
+  function place(list, n, z, zones){
+    for(var k = 0, tries = 0; k < n && tries < 4000; tries++){
+      var p = z ? { x: rnd(z.x0 + 3, z.x1 - 3), y: rnd(z.y0 + 3, z.y1 - 3) } : { x: rnd(5, RINK.w - 5), y: rnd(8, RINK.l - 6) };
+      if(!z && zones.some(function(zz){ return inZone(p, zz, 4); })) continue;
+      if(list.some(function(q){ return Math.hypot(q.x - p.x, q.y - p.y) < 5; })) continue;
+      list.push(p); k++;
+    }
+  }
+  function counts1(L, target){       // attackers and defenders inside the slot for overload (0), even (1), outnumbered (2)
+    for(;;){ var a = ri(1, Math.min(L.att, 4)), d = ri(1, Math.min(L.defs, 4)); if((target === 0 && a > d) || (target === 1 && a === d) || (target === 2 && a < d)) return [a, d]; }
+  }
+  function counts2(L){               // two zones with different advantages (attackers minus defenders)
+    for(;;){ var a1 = ri(0, 3), d1 = ri(0, 3), a2 = ri(0, 3), d2 = ri(0, 3);
+      if(a1 + a2 <= L.att && d1 + d2 <= L.defs && a1 + d1 > 0 && a2 + d2 > 0 && a1 - d1 !== a2 - d2) return [a1, d1, a2, d2]; }
+  }
+  var cur = null;                    // the level of the trial on screen (spot labels follow it)
+  BPNYMove.create({
+    id: "move-numbers-game",
+    title: "Movement: Numbers Game",
+    subtitle: "A play flashes up from above. Count, then move to the spot with the answer.",
+    intro: "<p>The Numbers Game, answered by moving. A play flashes up, seen from above with the net at the top. Blue players attack, orange defend. <b>Levels 1-5:</b> in the yellow SLOT, are there more attackers, even numbers, or more defenders? Move to the labelled spot (front left = more attackers, front right = even, back left = more defenders). <b>Levels 6-10:</b> which zone, left or right, has the bigger advantage for the attackers? Move to the front spot on that side. Stay still while the play is showing.</p>",
+    levelNames: LEVELS.map(function(L){ return L.att + " v " + L.defs + ", " + (L.ms / 1000).toFixed(1) + " s look, " + (L.zones === 1 ? "slot" : "two zones"); }),
+    defaultLevel: 1, spotChoices: [4], trialChoices: [10, 12, 14], defaultTrials: 12,
+    accuracyLabel: "Plays correct %",
+    spotLabel: function(k){ var L = LEVELS[(cur || 1) - 1]; return L.zones === 1 ? (NAME1[k] || null) : (NAME2[k] || null); },
+    makeTrial: function(level){
+      var L = LEVELS[level - 1], att = [], def = [], answer, info;
+      cur = level;
+      if(L.zones === 1){
+        var target = ri(0, 2), c = counts1(L, target), pts = [], cut = [];
+        // one shared list keeps every player 5 ft from every other; slice it back into the four groups
+        [[c[0], SLOT], [c[1], SLOT], [L.att - c[0], null], [L.defs - c[1], null]].forEach(function(g){ var n0 = pts.length; place(pts, g[0], g[1], [SLOT]); cut.push(pts.slice(n0)); });
+        att = cut[0].concat(cut[2]); def = cut[1].concat(cut[3]);
+        if(cut[0].length !== c[0] || cut[1].length !== c[1]) throw new Error("could not place the slot players");
+        answer = ANSWER1[target]; info = { zones: 1, slotAttackers: c[0], slotDefenders: c[1], answerText: ["overload", "even", "outnumbered"][target] };
+      } else {
+        var k = counts2(L), all = [];
+        place(all, k[0], LEFTZ); var la = all.slice(); place(all, k[1], LEFTZ); var ld = all.slice(la.length);
+        place(all, k[2], RIGHTZ); var ra = all.slice(la.length + ld.length); place(all, k[3], RIGHTZ); var rd = all.slice(la.length + ld.length + ra.length);
+        var n0 = all.length; place(all, L.att - k[0] - k[2], null, [LEFTZ, RIGHTZ]); var oa = all.slice(n0); var n1 = all.length; place(all, L.defs - k[1] - k[3], null, [LEFTZ, RIGHTZ]); var od = all.slice(n1);
+        att = la.concat(ra, oa); def = ld.concat(rd, od);
+        var left = k[0] - k[1] > k[2] - k[3];
+        answer = left ? "red" : "blue"; info = { zones: 2, leftAdvantage: k[0] - k[1], rightAdvantage: k[2] - k[3], answerText: left ? "left zone" : "right zone" };
+      }
+      info.target = answer; info.lookMs = L.ms;
+      return {
+        presentMs: L.ms,
+        steps: [{ type: "go", spot: answer, limit: L.time * 1000 }],
+        info: info,
+        draw: function(ctx, r, ms){
+          var s = Math.min(r.w / (RINK.w + 10), r.h / (RINK.l + 6)), ox = r.x + (r.w - RINK.w * s) / 2, oy = r.y + (r.h - RINK.l * s) / 2;
+          var X = function(x){ return ox + x * s; }, Y = function(y){ return oy + y * s; };
+          ctx.fillStyle = "#e9eef5"; BPNYMove.rr(ctx, X(0), Y(0), RINK.w * s, RINK.l * s, 22 * s); ctx.fill(); ctx.fillRect(X(0), Y(50), RINK.w * s, 50 * s);   // rounded corners at the end boards only; square at the centre line
+          ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(11)); ctx.lineTo(X(RINK.w), Y(11)); ctx.stroke();       // goal line
+          ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X(0), Y(75)); ctx.lineTo(X(RINK.w), Y(75)); ctx.stroke();       // blue line
+          ctx.fillStyle = "#93c5fd"; ctx.beginPath(); ctx.arc(X(42.5), Y(11), 6 * s, 0, Math.PI); ctx.fill();                                           // crease
+          ctx.fillStyle = "#334155"; ctx.fillRect(X(39.5), Y(7.5), 6 * s, 3.5 * s);                                                                     // net
+          if(ms >= L.ms){ // the play has gone: show the question
+            api_hint(ctx, r, L);
+            return;
+          }
+          (L.zones === 1 ? [SLOT] : [LEFTZ, RIGHTZ]).forEach(function(z){ ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fillRect(X(z.x0), Y(z.y0), (z.x1 - z.x0) * s, (z.y1 - z.y0) * s);
+            ctx.strokeStyle = "#eab308"; ctx.lineWidth = 3; ctx.strokeRect(X(z.x0), Y(z.y0), (z.x1 - z.x0) * s, (z.y1 - z.y0) * s);
+            BPNYMove.text(ctx, z.name, X((z.x0 + z.x1) / 2), Y(z.y1) + 12, 13, "#a16207", 800); });   // label under the zone, clear of the crease
+          att.forEach(function(p){ ctx.fillStyle = "#2563eb"; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2.2 * s, 0, 7); ctx.fill(); });
+          def.forEach(function(p){ ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2.2 * s, 0, 7); ctx.fill(); });
+        }
+      };
+    },
+    feedbackNote: function(T){ var i = T.info; var pl = function(n, w){ return n + " " + w + (n === 1 ? "" : "s"); }; return i.zones === 1 ? "Slot: " + pl(i.slotAttackers, "attacker") + " v " + pl(i.slotDefenders, "defender") + " = " + i.answerText
+      : "Left zone " + (i.leftAdvantage >= 0 ? "+" : "") + i.leftAdvantage + ", right zone " + (i.rightAdvantage >= 0 ? "+" : "") + i.rightAdvantage + " = " + i.answerText; }
+  });
+  function api_hint(ctx, r, L){
+    ctx.fillStyle = "rgba(11,14,19,.82)"; ctx.fillRect(r.x, r.y, r.w, r.h);
+    var cx = r.x + r.w / 2;
+    BPNYMove.text(ctx, L.zones === 1 ? "In the slot?" : "Bigger advantage?", cx, r.y + r.h * .3, r.h * .08, "#e8ecf3", 800);
+    var opts = L.zones === 1 ? [["#e5484d", "More attackers"], ["#3b82f6", "Even"], ["#22c55e", "More defenders"]] : [["#e5484d", "Left zone"], ["#3b82f6", "Right zone"]];
+    opts.forEach(function(o, i){ var y = r.y + r.h * (.46 + i * .12); ctx.fillStyle = o[0]; ctx.beginPath(); ctx.arc(cx - r.w * .18, y, r.h * .03, 0, 7); ctx.fill();
+      ctx.textAlign = "left"; ctx.font = "700 " + Math.round(r.h * .045) + "px system-ui,sans-serif"; ctx.fillStyle = "#e8ecf3"; ctx.textBaseline = "middle"; ctx.fillText(o[1], cx - r.w * .13, y); });
+  }
+})();
+</script>
+</body>
+</html>

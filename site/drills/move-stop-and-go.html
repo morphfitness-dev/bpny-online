@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Stop and Go (camera, trial)</title>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="move-kit.js"></script>
+<script>
+/* Movement: Stop and Go. Stop and Go (D4) answered with the body. Green circle = GO: run to the front spot on
+   the circle's side. Red square = STOP: stay still. From level 4 some green circles turn into red squares after
+   a split second, and the athlete must stop a movement they have already started. Levels follow D4's table;
+   the time allowed is D4's press window plus time to reach the spot. */
+(function(){
+  "use strict";
+  var LEVELS = [                                  // from D4: pGo = share of GO; window = s to press; pChange = share of STOP that start green; delay = s green before red
+    { pGo: 0.70, window: 1.5, pChange: 0,   delay: 0 },
+    { pGo: 0.75, window: 1.2, pChange: 0,   delay: 0 },
+    { pGo: 0.80, window: 1.0, pChange: 0,   delay: 0 },
+    { pGo: 0.75, window: 1.0, pChange: 0.5, delay: 0.10 },
+    { pGo: 0.80, window: 0.9, pChange: 0.5, delay: 0.10 },
+    { pGo: 0.80, window: 0.8, pChange: 1.0, delay: 0.12 },
+    { pGo: 0.85, window: 0.8, pChange: 1.0, delay: 0.15 },
+    { pGo: 0.85, window: 0.7, pChange: 1.0, delay: 0.15 }
+  ];
+  var TRAVEL_MS = 1400, STAY_MS = 1500;           // extra time to reach the spot; how long a STOP must be held
+  BPNYMove.create({
+    id: "move-stop-and-go",
+    title: "Movement: Stop and Go",
+    subtitle: "Green circle: run to the front spot on its side. Red square: stay still, even if the circle turns red as you start.",
+    intro: "<p>Stop and Go, answered by moving. Keep your eyes on the cross in the middle. A <b>green circle</b> appears on the left or right: run to the <b>front spot on that side</b> as fast as you can. A <b>red square</b> means <b>stay still</b>. From level 4, a green circle sometimes <b>turns into a red square</b> a split second after it appears: stop yourself, even if you have started. Uses the two front spots only.</p>",
+    levelNames: LEVELS.map(function(L, i){ return Math.round(L.pGo * 100) + "% go, " + L.window + " s window" + (L.pChange ? ", " + Math.round(L.pChange * 100) + "% of stops start green (" + Math.round(L.delay * 1000) + " ms)" : ""); }),
+    spotChoices: [2], trialChoices: [20, 30, 40], defaultTrials: 30,
+    accuracyLabel: "Correct responses %",
+    spotLabel: function(k){ return k === "red" ? "LEFT" : k === "blue" ? "RIGHT" : null; },
+    makeTrial: function(level, api){
+      var L = LEVELS[level - 1], go = Math.random() < L.pGo, change = !go && Math.random() < L.pChange;
+      var side = Math.random() < .5 ? "left" : "right", spot = side === "left" ? "red" : "blue";   // the athlete faces the wall: screen left = their left
+      var kind = go ? "go" : change ? "change" : "stop", delayMs = Math.round(L.delay * 1000);
+      return {
+        steps: go ? [{ type: "go", spot: spot, limit: Math.round(L.window * 1000) + TRAVEL_MS }] : [{ type: "stay", ms: STAY_MS }],
+        info: { kind: kind, side: side, windowMs: Math.round(L.window * 1000), changeDelayMs: change ? delayMs : null },
+        draw: function(ctx, r, ms){
+          var cx = r.x + r.w / 2, cy = r.y + r.h / 2, x = cx + (side === "left" ? -1 : 1) * r.w * .3, s = r.h * .13;
+          ctx.strokeStyle = "#8f98a8"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 18, cy); ctx.lineTo(cx + 18, cy); ctx.moveTo(cx, cy - 18); ctx.lineTo(cx, cy + 18); ctx.stroke();
+          if(ms > Math.max(L.window * 1000, 1000)) return;                       // the shape disappears after the press window
+          var red = kind === "stop" || (kind === "change" && ms >= delayMs);
+          if(red){ ctx.fillStyle = "#e5484d"; ctx.fillRect(x - s, cy - s, s * 2, s * 2); }
+          else { ctx.fillStyle = "#22c55e"; ctx.beginPath(); ctx.arc(x, cy, s, 0, 7); ctx.fill(); }
+        }
+      };
+    },
+    feedbackNote: function(T){ var i = T.info; return i.kind === "go" ? "Green on the " + i.side + ": go" : i.kind === "change" ? "Turned red after " + i.changeDelayMs + " ms: stop" : "Red square: stay"; },
+    extras: function(all){
+      var s = all.filter(function(x){ return x.scored; }), k = function(n){ return s.filter(function(x){ return x.kind === n; }); };
+      var pc = function(a){ return a.length ? Math.round(100 * a.filter(function(x){ return x.correct; }).length / a.length) : null; };
+      return { goCorrectPct: pc(k("go")), stopHeldPct: pc(k("stop")), changeHeldPct: pc(k("change")), goTrials: k("go").length, stopTrials: k("stop").length, changeTrials: k("change").length };
+    }
+  });
+})();
+</script>
+</body>
+</html>

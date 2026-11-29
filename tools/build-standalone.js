@@ -33,7 +33,7 @@ for (const f of drills) {
 
 /* One file with all of them: a menu; the chosen drill then REPLACES the page (not a frame), so Chrome treats it
    like the file itself and allows the camera. "All drills" (or reloading) returns to the menu. */
-const order = ["move-colour-spots.html", "move-sequence-run.html", "move-memory-match.html", "move-rule-switch.html"];
+const order = ["move-colour-spots.html", "move-sequence-run.html", "move-memory-match.html", "move-rule-switch.html", "move-saccade-spots.html", "move-stop-and-go.html", "move-numbers-game.html"];
 built.sort((a, b) => (order.indexOf(a.file) + 1 || 99) - (order.indexOf(b.file) + 1 || 99));
 // added after the drill has built its page (the drill replaces the whole body when it starts)
 const back = '<script>(function(){ var a = document.createElement("a"); a.href = "#"; a.textContent = "\u2190 All drills"; ' +
@@ -45,7 +45,10 @@ const blurbs = {
   "move-colour-spots.html": "A cue appears; move to the matching coloured spot (or stay still on a cross).",
   "move-sequence-run.html": "Watch a series of colours; on GO, run to the spots in order, or backwards when told.",
   "move-memory-match.html": "N-back: move only when the cue matches the one 1, 2 or 3 back; otherwise stay still.",
-  "move-rule-switch.html": "White frame: go to the symbol's own spot. Orange frame: go to the opposite spot."
+  "move-rule-switch.html": "White frame: go to the symbol's own spot. Orange frame: go to the opposite spot.",
+  "move-saccade-spots.html": "Saccade Trainer (V1) by movement: a symbol flashes in a jumping ring; run to its spot.",
+  "move-stop-and-go.html": "Stop and Go (D4) by movement: green circle = run to that side; red square = stay still.",
+  "move-numbers-game.html": "Numbers Game (D17/D25) by movement: count the play, then move to the answer spot."
 };
 const cards = built.map((b, i) => `<button class="card" onclick="go(${i})"><b>${b.title.replace(/^Movement: /, "")}</b><span>${blurbs[b.file] || ""}</span></button>`).join("");
 const all = `<!DOCTYPE html>
@@ -61,7 +64,7 @@ const all = `<!DOCTYPE html>
   @media (max-width:640px){.grid{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
 <h1>BPNY movement drills</h1>
-<p>Test copy of the four camera drills. Pick one. On its start screen, <b>Demo</b> (a simulated athlete) is already selected: press Start to watch it play. <b>Camera</b> also works from this file if you are online (the tracking library then loads from the internet) and allow the camera when Chrome asks. Results are not saved in this copy. Use <b>All drills</b> (top right) to come back here.</p>
+<p>Test copy of the camera drills. Pick one. On its start screen, <b>Demo</b> (a simulated athlete) is already selected: press Start to watch it play. <b>Camera</b> also works from this file if you are online (the tracking library then loads from the internet) and allow the camera when Chrome asks. Results are not saved in this copy. Use <b>All drills</b> (top right) to come back here.</p>
 <div class="grid">${cards}</div>
 <p>Setup for camera mode (floor square, cone positions, corner clicks): see MOVEMENT-SETUP.md in the project, or the setup screen inside each drill.</p>
 </div>

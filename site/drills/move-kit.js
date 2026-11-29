@@ -115,6 +115,7 @@
       selectHtml("optTrials", spec.trialsLabel || "Trials", (spec.trialChoices || [12, 16, 20, 24]).map(function(n){ return [String(n), String(n)]; }), spec.defaultTrials || 16)
     ];
     if((spec.spotChoices || [4, 2]).length > 1) sel.push(selectHtml("optSpots", "Spots", [["4", "4 spots"], ["2", "2 spots (front left / front right)"]], "4"));
+    (spec.extraSettings || []).forEach(function(o){ sel.push(selectHtml(o[0], o[1], o[3], o[2])); });   // [id, label, default, [[value, text], ...]]
     sel.push(selectHtml("optRadius", "Spot size (radius)", [["0.4", "0.4 m"], ["0.5", "0.5 m"], ["0.6", "0.6 m"]], "0.5"));
     sel.push(selectHtml("optSens", "Start sensitivity (% of body length)", [["4", "4% (most sensitive)"], ["6", "6%"], ["8", "8%"], ["10", "10%"], ["12", "12% (least sensitive)"]], "6"));
     sel.push(selectHtml("optInput", "Input", [["camera", "Camera"], ["demo", "Demo: simulated athlete (no camera)"]], spec.defaultInput || "camera"));
@@ -152,7 +153,7 @@
     function newGame(){
       var level = +$("optLevel").value;
       api.state = {};                                         // per-session memory for the drill (e.g. N-back history)
-      G = { level: level, maxLevel: spec.levelNames.length, trials: +$("optTrials").value, spots: $("optSpots") ? +$("optSpots").value : 4,
+      G = { level: level, maxLevel: spec.levelNames.length, trials: +$("optTrials").value, spots: $("optSpots") ? +$("optSpots").value : (spec.spotChoices || [4])[0],
         radius: +$("optRadius").value, sens: +$("optSens").value, input: $("optInput").value, results: [], i: 0, block: [], falseStarts: 0,
         endLevel: level, phase: "wait", phaseT: 0, trial: null, hips: [], lastSample: null, trail: [], msg: "", done: false, fps: null };
     }
@@ -279,7 +280,7 @@
       var c = P(lay.centre); ctx.beginPath(); ctx.arc(c[0], c[1], lay.centreRadius * k, 0, 7); ctx.strokeStyle = "#8f98a8"; ctx.lineWidth = 2; ctx.stroke();
       var visited = T && T.res ? T.res.map(function(r){ return r.spot; }) : [];
       lay.spots.forEach(function(sp){ var q = P(sp.p), n = visited.indexOf(sp.c.key);
-        ctx.beginPath(); ctx.arc(q[0], q[1], lay.radius * k, 0, 7); ctx.fillStyle = sp.c.css + (n >= 0 ? "aa" : "55"); ctx.fill(); ctx.strokeStyle = sp.c.css; ctx.lineWidth = 3; ctx.stroke(); });
+        ctx.beginPath(); ctx.arc(q[0], q[1], lay.radius * k, 0, 7); ctx.fillStyle = sp.c.css + (n >= 0 ? "aa" : "55"); ctx.fill(); ctx.strokeStyle = sp.c.css; ctx.lineWidth = 3; ctx.stroke();  var lb = spec.spotLabel ? spec.spotLabel(sp.c.key, G, T) : null; if(lb){ String(lb).split("\n").forEach(function(line, li, arr){ text(ctx, line, q[0], q[1] + (li - (arr.length - 1) / 2) * 15, fitSize(ctx, line, lay.radius * k * 1.7, 13, 700), "#ffffff", 700); }); } });
       if(G.trail.length > 1){ ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 2; ctx.beginPath(); G.trail.forEach(function(p, i){ var q = P(p); if(i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); }
       var s = G.lastSample;
       if(s && s.floor){ var a = P(s.floor); ctx.beginPath(); ctx.arc(a[0], a[1], 9, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.stroke(); }
