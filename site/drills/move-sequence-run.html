@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Sequence Run (camera, trial)</title>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="move-kit.js"></script>
+<script>
+/* Movement: Sequence Run. Like Saccade Sequence Memory and Remember the Play, but answered with the body:
+   a series of 2 to 6 colours (or their code) plays one at a time; on GO the athlete runs to the spots in that
+   order, or in reverse when the cue says BACKWARDS. Every move is scored, so partly right runs still count. */
+(function(){
+  "use strict";
+  var LEVELS = {                 // len: items ; show/gap: ms per item ; back: share of backwards runs ; mixed: code symbols instead of colours
+    1: { len: 2, show: 900, gap: 250, back: 0,  mixed: false },
+    2: { len: 3, show: 900, gap: 250, back: 0,  mixed: false },
+    3: { len: 3, show: 650, gap: 200, back: 0,  mixed: false },
+    4: { len: 4, show: 650, gap: 200, back: 0,  mixed: false },
+    5: { len: 4, show: 650, gap: 200, back: .5, mixed: false },
+    6: { len: 5, show: 550, gap: 180, back: .5, mixed: false },
+    7: { len: 5, show: 450, gap: 150, back: .5, mixed: true },
+    8: { len: 6, show: 450, gap: 150, back: .5, mixed: true }
+  };
+  var KINDS = ["colour", "number", "letter", "shape"], LEAD = 900;
+  BPNYMove.create({
+    id: "move-sequence-run",
+    title: "Movement: Sequence Run",
+    subtitle: "Watch the series without moving. On GO, run to the spots in the same order (or backwards when told).",
+    intro: "<p>Stand still on the centre while a series of colours plays one at a time. When <b>GO</b> appears, run to each spot in that order, stepping fully into each one. If the series starts with <b>BACKWARDS</b>, visit them in reverse. Moving before GO ends the trial. Each correct move counts, so a partly right run still scores.</p>",
+    levelNames: ["2 colours", "3 colours", "3 colours, faster", "4 colours", "4, sometimes backwards", "5, sometimes backwards", "5, code symbols", "6, code symbols"],
+    trialChoices: [8, 10, 12, 16], defaultTrials: 10, spotChoices: [4],
+    stopOnError: false, stepLimitMs: 3000,
+    accuracyLabel: "Whole runs correct %",
+    makeTrial: function(level, api){
+      var L = LEVELS[level], pool = api.pool(), seq = [];
+      while(seq.length < L.len){ var c = api.pick(pool); if(!seq.length || seq[seq.length - 1] !== c) seq.push(c); }   // never the same spot twice in a row
+      var back = Math.random() < L.back, kinds = seq.map(function(){ return L.mixed ? api.pick(KINDS) : "colour"; });
+      var answer = back ? seq.slice().reverse() : seq.slice(), item = L.show + L.gap;
+      return {
+        presentMs: LEAD + L.len * item,          // GO appears, and moves count, once the series has played
+        steps: answer.map(function(c){ return { type: "go", spot: c.key }; }),
+        info: { length: L.len, order: back ? "backwards" : "forwards", shown: seq.map(function(c){ return c.key; }).join(";"), symbols: kinds.join(";") },
+        draw: function(ctx, r, ms){
+          var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+          if(ms < LEAD){ api.text(ctx, back ? "BACKWARDS" : "Watch", cx, cy, back ? api.fitSize(ctx, "BACKWARDS", r.w * .8, r.h * .16, 900) : r.h * .09, back ? "#f0b429" : "#9aa5b8", 900); return; }
+          var t = ms - LEAD, i = Math.floor(t / item);
+          if(i < L.len){
+            if(back) api.text(ctx, "backwards", cx, r.y + r.h * .08, r.h * .045, "#f0b429", 700);
+            for(var d = 0; d < L.len; d++){ ctx.beginPath(); ctx.arc(cx + (d - (L.len - 1) / 2) * 28, r.y + r.h * .92, 8, 0, 7); ctx.fillStyle = d <= i ? "#e8ecf3" : "#3a4456"; ctx.fill(); }
+            if(t - i * item < L.show) api.symbol(ctx, seq[i], kinds[i], cx, cy, kinds[i] === "colour" ? r.h * .55 : r.h * .5);
+            return;
+          }
+          api.text(ctx, "GO!", cx, cy, r.h * .32, "#46c37b", 900);
+          if(back) api.text(ctx, "backwards", cx, cy + r.h * .24, r.h * .06, "#f0b429", 700);
+        }
+      };
+    },
+    feedbackNote: function(T){ return "The series was " + T.info.shown.split(";").join(" · ") + (T.info.order === "backwards" ? " (answer backwards)" : ""); },
+    extras: function(all){
+      var s = all.filter(function(x){ return x.scored; });
+      var longest = s.filter(function(x){ return x.correct; }).map(function(x){ return x.length; });
+      return { longestCorrect: longest.length ? Math.max.apply(null, longest) : 0,
+        backwardsCorrect: s.filter(function(x){ return x.order === "backwards" && x.correct; }).length, backwardsTrials: s.filter(function(x){ return x.order === "backwards"; }).length };
+    }
+  });
+})();
+</script>
+</body>
+</html>

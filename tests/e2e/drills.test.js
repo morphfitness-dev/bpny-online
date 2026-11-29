@@ -34,7 +34,9 @@ for (const d of DRILLS) {
     const html = fs.readFileSync(path.join(__dirname, "../../site/drills", d + ".html"), "utf8");
     assert.ok(html.includes('<script src="kit.js"></script>'), "loads the shared kit");
     assert.ok(!/postMessage\([^)]*"\*"\)/.test(html), "never posts to any origin");
-    const settings = pickSettings(html);
+    let settings = pickSettings(html);
+    // drills that build their start screen by script (the movement drills): use the last choice of each catalogue setting
+    if (!Object.keys(settings).length && OPTS[d]) settings = Object.fromEntries(OPTS[d].map((o) => [o[0], o[3][o[3].length - 1][0]]));
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 800 } });
     const page = await ctx.newPage();
     const errors = [];

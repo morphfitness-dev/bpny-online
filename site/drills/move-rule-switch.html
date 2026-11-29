@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Rule Switch (camera, trial)</title>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="move-kit.js"></script>
+<script>
+/* Movement: Rule Switch. Uses the 3D hockey drills' code (red = 1 = A = circle, blue = 2 = B = square,
+   green = 3 = C = triangle, yellow = 4 = D = diamond) and the baseline's rule switching:
+   a WHITE frame means "go to the symbol's own spot"; an ORANGE dashed frame means "go to the opposite spot"
+   (diagonally across; in the 2-spot version, the other side). A ✕ means stay still. Records the cost of a
+   rule switch (start time on switch trials vs repeat trials). */
+(function(){
+  "use strict";
+  var LEVELS = {                 // kind: symbol type ; opp: share of OPPOSITE frames ; stay: share of stay-still cues ; show: ms visible (0 = until the answer)
+    1: { kind: "colour", opp: 0,  stay: 0,  show: 0 },
+    2: { kind: "colour", opp: .4, stay: 0,  show: 0 },
+    3: { kind: "number", opp: .4, stay: 0,  show: 0 },
+    4: { kind: "letter", opp: .4, stay: 0,  show: 0 },
+    5: { kind: "shape",  opp: .4, stay: 0,  show: 0 },
+    6: { kind: "mixed",  opp: .45, stay: 0,  show: 0 },
+    7: { kind: "mixed",  opp: .45, stay: .2, show: 0 },
+    8: { kind: "mixed",  opp: .45, stay: .2, show: 700 }
+  };
+  var KINDS = ["colour", "number", "letter", "shape"];
+  BPNYMove.create({
+    id: "move-rule-switch",
+    title: "Movement: Rule Switch",
+    subtitle: "White frame: go to the symbol's own spot. Orange dashed frame: go to the opposite spot.",
+    intro: "<p>A colour, or its code (number, letter or shape), appears in a frame. <b>White frame</b>: go to that colour's spot. <b>Orange dashed frame</b>: go to the <b>opposite</b> spot, diagonally across the square (in the 2-spot version, the other side). From level 7, a <b>✕</b> means stay still. The rule can change on any trial.</p>",
+    levelNames: ["colours, white frame only", "colours, both rules", "numbers, both rules", "letters, both rules", "shapes, both rules", "mixed code", "mixed + stay-still", "mixed + stay-still, 0.7 s"],
+    accuracyLabel: "Correct moves %",
+    stepLimitMs: 3500,
+    makeTrial: function(level, api){
+      var L = LEVELS[level], pool = api.pool(), c = api.pick(pool), kind = L.kind === "mixed" ? api.pick(KINDS) : L.kind;
+      var opp = Math.random() < L.opp, stay = Math.random() < L.stay, answer = opp ? api.opposite(c.key) : c.key;
+      var prev = api.state.lastRule, rule = opp ? "opposite" : "same"; api.state.lastRule = rule;
+      return {
+        steps: stay ? [{ type: "stay", ms: 1500 }] : [{ type: "go", spot: answer }],
+        info: { symbol: kind, cue: c.key, rule: rule, answer: stay ? "stay" : answer, switched: prev ? prev !== rule : null, stayCue: stay },
+        draw: function(ctx, r, ms){
+          var cx = r.x + r.w / 2, cy = r.y + r.h / 2, s = Math.min(r.w, r.h) * .78;
+          ctx.save(); ctx.lineWidth = Math.max(10, r.h * .03);
+          if(opp){ ctx.strokeStyle = "#f59e0b"; ctx.setLineDash([r.h * .07, r.h * .045]); } else ctx.strokeStyle = "#ffffff";
+          api.rr(ctx, cx - s * .62, cy - s * .5, s * 1.24, s, 26); ctx.stroke(); ctx.restore();
+          if(L.show && ms >= L.show){ api.text(ctx, "?", cx, cy, r.h * .18, "#3a4456"); }
+          else api.symbol(ctx, c, kind, cx, cy, kind === "colour" ? s * .55 : s * .58);
+          if(stay) api.cross(ctx, r);
+        }
+      };
+    },
+    feedbackNote: function(T){ var i = T.info; return i.stayCue ? "✕ meant stay still" : (i.rule === "opposite" ? "Orange frame: " + i.cue + " → opposite = " + i.answer : "White frame: go to " + i.answer); },
+    extras: function(all){
+      var s = all.filter(function(x){ return x.scored && !x.stayCue && x.correct && x.startMs !== null && x.switched !== null; });
+      var med = function(a){ if(!a.length) return null; a = a.slice().sort(function(x, y){ return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+      var sw = med(s.filter(function(x){ return x.switched; }).map(function(x){ return x.startMs; })), rp = med(s.filter(function(x){ return !x.switched; }).map(function(x){ return x.startMs; }));
+      var sc = all.filter(function(x){ return x.scored && !x.stayCue; });
+      return { medianStartSwitchMs: sw, medianStartRepeatMs: rp, switchCostMs: sw !== null && rp !== null ? Math.round(sw - rp) : null,
+        oppositeTrials: sc.filter(function(x){ return x.rule === "opposite"; }).length, oppositeCorrect: sc.filter(function(x){ return x.rule === "opposite" && x.correct; }).length };
+    }
+  });
+})();
+</script>
+</body>
+</html>

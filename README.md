@@ -38,7 +38,12 @@ Both directions only accept messages from the same website.
 
 ## Camera (movement) drills
 
-`site/drills/move-colour-spots.html` is a trial drill: the athlete answers by moving to a coloured spot on the floor, and the laptop camera measures when they start moving, when they arrive and which spot they reached. Video never leaves the device; only positions and times are saved. It has a **Demo** input (a simulated athlete) for trying it without a camera, which is also what the tests use. See [docs/images/colour-spots-storyboard.png](docs/images/colour-spots-storyboard.png) for how it looks. It has not yet been tried with a person in a real room.
+Four trial drills where the athlete answers by moving to coloured spots on the floor: **Colour Spots**, **Sequence Run** (a series to repeat, forwards or backwards), **Memory Match** (N-back: move only on a match) and **Rule Switch** (white frame = own spot, orange frame = opposite spot). The laptop camera measures when the athlete starts moving, when they arrive and which spot they reached. Video never leaves the device; only positions and times are saved.
+
+- `site/drills/move-kit.js` is the shared engine: page, camera and floor setup, start and arrival detection, trials, levels, feedback, results, and the **Demo** input (a simulated athlete, also used by the tests). Each drill page only describes its cues and correct answers in `makeTrial`.
+- Room setup, cone positions and how answers are recorded: [docs/MOVEMENT-SETUP.md](docs/MOVEMENT-SETUP.md). Pictures: [docs/images/colour-spots-storyboard.png](docs/images/colour-spots-storyboard.png).
+- `node tools/build-standalone.js` writes single-file copies to `dist/standalone/` that open straight from disk in Chrome (Demo only; camera mode needs the full site).
+- Not yet tried with a person in a real room.
 
 ## Adding or changing a drill
 

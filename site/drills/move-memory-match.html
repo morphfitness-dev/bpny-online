@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Memory Match (camera, trial)</title>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="move-kit.js"></script>
+<script>
+/* Movement: Memory Match. The N-back drills' working-memory task, answered with the body and with built-in
+   response inhibition: one cue per trial; if it MATCHES the cue N trials back, move to that spot; if not, stay
+   still. The first N cues of a session are warm-ups (watch and remember). */
+(function(){
+  "use strict";
+  var LEVELS = {                 // n: how many back ; kind: colour | number | mixed ; show: ms the cue is visible ; match: share of matches
+    1: { n: 1, kind: "colour", show: 1200, match: .4 },
+    2: { n: 1, kind: "colour", show: 800,  match: .35 },
+    3: { n: 2, kind: "colour", show: 1200, match: .4 },
+    4: { n: 2, kind: "number", show: 1000, match: .35 },
+    5: { n: 2, kind: "mixed",  show: 800,  match: .35 },
+    6: { n: 3, kind: "colour", show: 1000, match: .35 },
+    7: { n: 3, kind: "mixed",  show: 800,  match: .35 },
+    8: { n: 3, kind: "mixed",  show: 600,  match: .35 }
+  };
+  var KINDS = ["colour", "number", "letter", "shape"], STAY_MS = 1600;
+  BPNYMove.create({
+    id: "move-memory-match",
+    title: "Movement: Memory Match",
+    subtitle: "Move only when the cue matches the one N cues back. Otherwise stay still.",
+    intro: "<p>One cue appears each trial. Compare it with the cue <b>N trials back</b> (1, 2 or 3, shown at the top). If they are the <b>same colour</b> (a number, letter or shape counts as its colour), move to that spot. If they differ, <b>stay still</b> until the next trial. The first trials of a session are warm-ups: just watch and remember.</p>",
+    levelNames: ["1-back, colours", "1-back, faster", "2-back, colours", "2-back, numbers", "2-back, mixed code", "3-back, colours", "3-back, mixed code", "3-back, mixed, fast"],
+    trialChoices: [16, 20, 24, 30], defaultTrials: 20,
+    accuracyLabel: "Correct decisions %",
+    levelNote: "Level goes up after 3 or 4 correct out of 4 scored trials, down after 0 or 1. Changing N mid-session keeps the same stream of cues.",
+    makeTrial: function(level, api){
+      var L = LEVELS[level], pool = api.pool(), hist = api.state.hist = api.state.hist || [];
+      var back = hist.length >= L.n ? hist[hist.length - L.n] : null, c;
+      if(back && Math.random() < L.match) c = back;
+      else { var others = back ? pool.filter(function(x){ return x !== back; }) : pool; c = api.pick(others); }
+      var kind = L.kind === "mixed" ? api.pick(KINDS) : L.kind, match = !!back && c === back;
+      hist.push(c);
+      return {
+        scored: !!back,
+        steps: match ? [{ type: "go", spot: c.key, limit: 3000 }] : [{ type: "stay", ms: STAY_MS }],
+        info: { n: L.n, cue: c.key, symbol: kind, nBack: back ? back.key : null, match: match },
+        draw: function(ctx, r, ms){
+          var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+          api.text(ctx, L.n + "-back", cx, r.y + r.h * .07, r.h * .05, "#9aa5b8", 700);
+          if(!back) api.text(ctx, "warm-up: remember", cx, r.y + r.h * .93, r.h * .04, "#f0b429", 700);
+          if(ms < L.show) api.symbol(ctx, c, kind, cx, cy, kind === "colour" ? r.h * .55 : r.h * .5);
+          else api.text(ctx, "…", cx, cy, r.h * .2, "#3a4456");
+        }
+      };
+    },
+    feedbackNote: function(T){ return T.info.nBack ? "This cue: " + T.info.cue + " · " + T.info.n + " back: " + T.info.nBack + (T.info.match ? " (match: move)" : " (no match: stay)") : ""; },
+    extras: function(all){
+      var s = all.filter(function(x){ return x.scored; }), m = s.filter(function(x){ return x.match; }), nm = s.filter(function(x){ return !x.match; });
+      return { matchTrials: m.length, hits: m.filter(function(x){ return x.correct; }).length, wrongSpotOnMatch: m.filter(function(x){ return x.outcome === "wrong"; }).length,
+        missedMatches: m.filter(function(x){ return x.outcome === "timeout"; }).length, nonMatchTrials: nm.length, falseMoves: nm.filter(function(x){ return !x.correct; }).length };
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -33,7 +33,10 @@ window.BPNY_DRILLS = [
   {"id":"hockey-puck-chase-3d","code":"D24","file":"hockey-puck-chase-3d.html","name":"Half-Ice 3D: Puck Chase","family":"Hockey (3D view)","trains":"Tracking, working memory, sustained attention in a first-person view","blurb":"First-person view. Follow the puck through a chain of passes while everyone moves. The puck hides at higher levels.","mins":"about 6 min"},
   {"id":"hockey-numbers-game-3d","code":"D25","file":"hockey-numbers-game-3d.html","name":"Half-Ice 3D: Numbers Game","family":"Hockey (3D view)","trains":"Rapid scene reading, numerosity, spatial judgement in a first-person view","blurb":"First-person view. A play flashes up briefly. Say who has the advantage in the marked zone.","mins":"about 5 min"},
   {"id":"hockey-lead-the-target","code":"D26","file":"hockey-lead-the-target.html","name":"Half-Ice 3D: Lead the Target","family":"Hockey (3D view)","trains":"Motion anticipation, timing, depth judgement in a first-person view; optional go/no-go and which-puck thinking layers","blurb":"First-person view. A puck travels to a gold ring. Press the instant the puck reaches the ring. Levels add curved paths, bounces and a moving ring. Optional settings hide the puck, change its speed, shorten the viewing time or add a go/no-go rule.","mins":"about 6 min"},
-  {"id":"move-colour-spots","code":"M1","file":"move-colour-spots.html","name":"Movement: Colour Spots (camera, trial)","family":"Movement (camera)","trains":"Reaction and decision speed with whole-body movement, response inhibition","blurb":"Stand on the centre spot; when a cue appears on the wall, move to the matching coloured spot on the floor. A camera measures when the athlete starts moving, when they arrive and which spot they reached. Needs a camera, a marked floor square and coloured spots. Trial version: checked with a simulated athlete only.","mins":"about 6 min"}
+  {"id":"move-colour-spots","code":"M1","file":"move-colour-spots.html","name":"Movement: Colour Spots (camera, trial)","family":"Movement (camera)","trains":"Reaction and decision speed with whole-body movement, response inhibition","blurb":"Stand on the centre spot; when a cue appears on the wall, move to the matching coloured spot on the floor. A camera measures when the athlete starts moving, when they arrive and which spot they reached. Needs a camera, a marked floor square and coloured spots. Trial version: checked with a simulated athlete only.","mins":"about 6 min"},
+  {"id":"move-sequence-run","code":"M2","file":"move-sequence-run.html","name":"Movement: Sequence Run (camera, trial)","family":"Movement (camera)","trains":"Working memory and sequencing with whole-body movement","blurb":"A series of 2 to 6 colours (or their number, letter or shape code) plays one at a time; on GO the athlete runs to the spots in that order, or backwards when told. Moving before GO ends the trial; each correct move counts. Needs a camera and a marked floor square with 4 coloured spots. Trial version: checked with a simulated athlete only.","mins":"about 8 min"},
+  {"id":"move-memory-match","code":"M3","file":"move-memory-match.html","name":"Movement: Memory Match (camera, trial)","family":"Movement (camera)","trains":"Working memory (N-back) and response inhibition with whole-body movement","blurb":"One cue per trial: if it matches the cue 1, 2 or 3 trials back, move to that spot; if not, stay still. Colours, then the number, letter and shape code. Needs a camera and a marked floor square with coloured spots. Trial version: checked with a simulated athlete only.","mins":"about 7 min"},
+  {"id":"move-rule-switch","code":"M4","file":"move-rule-switch.html","name":"Movement: Rule Switch (camera, trial)","family":"Movement (camera)","trains":"Rule switching, decoding and response inhibition with whole-body movement","blurb":"A colour or its code appears in a frame: white frame = go to its own spot, orange dashed frame = go to the opposite spot; a cross means stay still. Records the time cost of switching rules. Needs a camera and a marked floor square with coloured spots. Trial version: checked with a simulated athlete only.","mins":"about 6 min"}
 ];
 
 window.BPNY_OPTS = {
@@ -248,7 +251,30 @@ window.BPNY_OPTS = {
   "move-colour-spots": [
     ["optLevel","Starting level","1",[["1","1 · colour stays on"],["2","2 · colour flashes 1 s"],["3","3 · colour word"],["4","4 · number code"],["5","5 · word in a clashing ink: go to the ink"],["6","6 · flash + stay-still cues"],["7","7 · clashing ink + stay-still"],["8","8 · clashing ink + stay-still, 0.6 s"]]],
     ["optTrials","Trials","16",[["12","12"],["16","16"],["20","20"],["24","24"]]],
-    ["optSpots","Spots","4",[["4","4 spots"],["2","2 spots (left / right)"]]],
+    ["optSpots","Spots","4",[["4","4 spots"],["2","2 spots (front left / front right)"]]],
+    ["optRadius","Spot size (radius)","0.5",[["0.4","0.4 m"],["0.5","0.5 m"],["0.6","0.6 m"]]],
+    ["optSens","Start sensitivity","6",[["4","4% (most sensitive)"],["6","6%"],["8","8%"],["10","10%"],["12","12% (least sensitive)"]]],
+    ["optInput","Input","camera",[["camera","Camera"],["demo","Demo: simulated athlete (no camera)"]]]
+  ],
+  "move-sequence-run": [
+    ["optLevel","Starting level","1",[["1","1 · 2 colours"],["2","2 · 3 colours"],["3","3 · 3 colours, faster"],["4","4 · 4 colours"],["5","5 · 4, sometimes backwards"],["6","6 · 5, sometimes backwards"],["7","7 · 5, code symbols"],["8","8 · 6, code symbols"]]],
+    ["optTrials","Trials","10",[["8","8"],["10","10"],["12","12"],["16","16"]]],
+    ["optRadius","Spot size (radius)","0.5",[["0.4","0.4 m"],["0.5","0.5 m"],["0.6","0.6 m"]]],
+    ["optSens","Start sensitivity","6",[["4","4% (most sensitive)"],["6","6%"],["8","8%"],["10","10%"],["12","12% (least sensitive)"]]],
+    ["optInput","Input","camera",[["camera","Camera"],["demo","Demo: simulated athlete (no camera)"]]]
+  ],
+  "move-memory-match": [
+    ["optLevel","Starting level","1",[["1","1 · 1-back, colours"],["2","2 · 1-back, faster"],["3","3 · 2-back, colours"],["4","4 · 2-back, numbers"],["5","5 · 2-back, mixed code"],["6","6 · 3-back, colours"],["7","7 · 3-back, mixed code"],["8","8 · 3-back, mixed, fast"]]],
+    ["optTrials","Trials","20",[["16","16"],["20","20"],["24","24"],["30","30"]]],
+    ["optSpots","Spots","4",[["4","4 spots"],["2","2 spots (front left / front right)"]]],
+    ["optRadius","Spot size (radius)","0.5",[["0.4","0.4 m"],["0.5","0.5 m"],["0.6","0.6 m"]]],
+    ["optSens","Start sensitivity","6",[["4","4% (most sensitive)"],["6","6%"],["8","8%"],["10","10%"],["12","12% (least sensitive)"]]],
+    ["optInput","Input","camera",[["camera","Camera"],["demo","Demo: simulated athlete (no camera)"]]]
+  ],
+  "move-rule-switch": [
+    ["optLevel","Starting level","1",[["1","1 · colours, white frame only"],["2","2 · colours, both rules"],["3","3 · numbers, both rules"],["4","4 · letters, both rules"],["5","5 · shapes, both rules"],["6","6 · mixed code"],["7","7 · mixed + stay-still"],["8","8 · mixed + stay-still, 0.7 s"]]],
+    ["optTrials","Trials","16",[["12","12"],["16","16"],["20","20"],["24","24"]]],
+    ["optSpots","Spots","4",[["4","4 spots"],["2","2 spots (front left / front right)"]]],
     ["optRadius","Spot size (radius)","0.5",[["0.4","0.4 m"],["0.5","0.5 m"],["0.6","0.6 m"]]],
     ["optSens","Start sensitivity","6",[["4","4% (most sensitive)"],["6","6%"],["8","8%"],["10","10%"],["12","12% (least sensitive)"]]],
     ["optInput","Input","camera",[["camera","Camera"],["demo","Demo: simulated athlete (no camera)"]]]
