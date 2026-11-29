@@ -21,6 +21,7 @@ Vision and decision-making training for young hockey athletes, done at home. Ath
 | `site/drills/kit.js` | Shared by every drill: receives settings from the athlete page and reports the result back. |
 | `site/config.js` | The Supabase project address and public key. |
 | `site/vendor/supabase.js` | The Supabase browser library (bundled copy). |
+| `site/vendor/mediapipe/` | The camera pose-tracking library (MediaPipe Tasks Vision 1.1.0, Apache-2.0) used by the movement drills. The pose model itself loads from Google's model server. |
 | `supabase/migrations/` | Database setup, in the order to run it. Each file is safe to run again. |
 | `supabase/make-me-admin.sql` | Makes a login an admin. |
 | `tests/` | Automated tests (below). |
@@ -34,6 +35,10 @@ Vision and decision-making training for young hockey athletes, done at home. Ath
 3. The athlete page saves it with the session id, the step number, the device details and the settings used.
 
 Both directions only accept messages from the same website.
+
+## Camera (movement) drills
+
+`site/drills/move-colour-spots.html` is a trial drill: the athlete answers by moving to a coloured spot on the floor, and the laptop camera measures when they start moving, when they arrive and which spot they reached. Video never leaves the device; only positions and times are saved. It has a **Demo** input (a simulated athlete) for trying it without a camera, which is also what the tests use. See [docs/images/colour-spots-storyboard.png](docs/images/colour-spots-storyboard.png) for how it looks. It has not yet been tried with a person in a real room.
 
 ## Adding or changing a drill
 

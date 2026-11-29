@@ -32,7 +32,8 @@ window.BPNY_DRILLS = [
   {"id":"hockey-read-the-lane-3d","code":"D23","file":"hockey-read-the-lane-3d.html","name":"Half-Ice 3D: Read the Lane","family":"Hockey (3D view)","trains":"Anticipation in a first-person view: predicting where defenders will be, selective attention, visual working memory","blurb":"First-person view. Defenders keep skating. Remember their arrows, then pick the teammate who is still open when the pass arrives.","mins":"about 6 min"},
   {"id":"hockey-puck-chase-3d","code":"D24","file":"hockey-puck-chase-3d.html","name":"Half-Ice 3D: Puck Chase","family":"Hockey (3D view)","trains":"Tracking, working memory, sustained attention in a first-person view","blurb":"First-person view. Follow the puck through a chain of passes while everyone moves. The puck hides at higher levels.","mins":"about 6 min"},
   {"id":"hockey-numbers-game-3d","code":"D25","file":"hockey-numbers-game-3d.html","name":"Half-Ice 3D: Numbers Game","family":"Hockey (3D view)","trains":"Rapid scene reading, numerosity, spatial judgement in a first-person view","blurb":"First-person view. A play flashes up briefly. Say who has the advantage in the marked zone.","mins":"about 5 min"},
-  {"id":"hockey-lead-the-target","code":"D26","file":"hockey-lead-the-target.html","name":"Half-Ice 3D: Lead the Target","family":"Hockey (3D view)","trains":"Motion anticipation, timing, depth judgement in a first-person view; optional go/no-go and which-puck thinking layers","blurb":"First-person view. A puck travels to a gold ring. Press the instant the puck reaches the ring. Levels add curved paths, bounces and a moving ring. Optional settings hide the puck, change its speed, shorten the viewing time or add a go/no-go rule.","mins":"about 6 min"}
+  {"id":"hockey-lead-the-target","code":"D26","file":"hockey-lead-the-target.html","name":"Half-Ice 3D: Lead the Target","family":"Hockey (3D view)","trains":"Motion anticipation, timing, depth judgement in a first-person view; optional go/no-go and which-puck thinking layers","blurb":"First-person view. A puck travels to a gold ring. Press the instant the puck reaches the ring. Levels add curved paths, bounces and a moving ring. Optional settings hide the puck, change its speed, shorten the viewing time or add a go/no-go rule.","mins":"about 6 min"},
+  {"id":"move-colour-spots","code":"M1","file":"move-colour-spots.html","name":"Movement: Colour Spots (camera, trial)","family":"Movement (camera)","trains":"Reaction and decision speed with whole-body movement, response inhibition","blurb":"Stand on the centre spot; when a cue appears on the wall, move to the matching coloured spot on the floor. A camera measures when the athlete starts moving, when they arrive and which spot they reached. Needs a camera, a marked floor square and coloured spots. Trial version: checked with a simulated athlete only.","mins":"about 6 min"}
 ];
 
 window.BPNY_OPTS = {
@@ -243,5 +244,13 @@ window.BPNY_OPTS = {
     ["optCam","Camera","0",[["0","Steady view"],["0.08","Slow scanning"],["0.14","Wider scanning"]]],
     ["optRingPath","Moving ring (levels 7 and 8)","straight",[["straight","Straight path"],["curved","Curved path"]]],
     ["optGo","Thinking layer","off",[["off","None"],["colour","Go / no-go by puck colour"],["count","Go / no-go by direction changes"],["which","Which puck"]]]
+  ],
+  "move-colour-spots": [
+    ["optLevel","Starting level","1",[["1","1 · colour stays on"],["2","2 · colour flashes 1 s"],["3","3 · colour word"],["4","4 · number code"],["5","5 · word in a clashing ink: go to the ink"],["6","6 · flash + stay-still cues"],["7","7 · clashing ink + stay-still"],["8","8 · clashing ink + stay-still, 0.6 s"]]],
+    ["optTrials","Trials","16",[["12","12"],["16","16"],["20","20"],["24","24"]]],
+    ["optSpots","Spots","4",[["4","4 spots"],["2","2 spots (left / right)"]]],
+    ["optRadius","Spot size (radius)","0.5",[["0.4","0.4 m"],["0.5","0.5 m"],["0.6","0.6 m"]]],
+    ["optSens","Start sensitivity","6",[["4","4% (most sensitive)"],["6","6%"],["8","8%"],["10","10%"],["12","12% (least sensitive)"]]],
+    ["optInput","Input","camera",[["camera","Camera"],["demo","Demo: simulated athlete (no camera)"]]]
   ]
 };

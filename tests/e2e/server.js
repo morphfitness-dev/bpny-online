@@ -6,7 +6,7 @@ const path = require("path");
 
 const SITE = path.join(__dirname, "../../site");
 const FIX = path.join(__dirname, "fixtures");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 
 function start() {
   return new Promise((resolve) => {

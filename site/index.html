@@ -372,7 +372,7 @@
     run.drill = d; run.settings = cr.settings; run.startedAt = Date.now(); run.saved = false;
     var auto = seen(d.id);
     app.innerHTML = "<div class='bar'><button class='btn ghost small' id='back'>&larr; Stop</button><div class='grow'><b>" + esc(s.title) + "</b> <span class='dim'>drill " + (run.i + 1) + " of " + s.steps.length + " &middot; " + esc(d.name) + note + "</span></div><div class='dim small'>Your result saves by itself when the drill ends.</div><button class='btn ghost small' id='fs2'>Full screen</button></div>" +
-      "<iframe id='fr' allow='fullscreen; autoplay' title='" + esc(d.name) + "' src='drills/" + esc(d.file) + "'></iframe>";
+      "<iframe id='fr' allow='fullscreen; autoplay; camera' title='" + esc(d.name) + "' src='drills/" + esc(d.file) + "'></iframe>";
     $("back").addEventListener("click", function(){ if(run && !run.saved && !window.confirm("Stop here? This drill's result will not be saved.")) return; stopRun(); });
     $("fs2").addEventListener("click", toggleFs);
     var f = $("fr");

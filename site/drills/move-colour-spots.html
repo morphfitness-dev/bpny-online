@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Colour Spots (camera, trial)</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --line:#2a3240; --text:#e8ecf3; --muted:#9aa5b8;
+    --accent:#2f86ff; --good:#46c37b; --bad:#e8604c; --warn:#f0b429;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1280px;margin:0 auto;padding:12px 16px 20px}
+  h1{font-size:18px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hud{display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;margin-bottom:8px}
+  .hud b{font-weight:600}
+  .stage{position:relative;background:#0b0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  #c{display:block;width:100%;aspect-ratio:16/9}
+  .overlay{position:absolute;inset:0;background:rgba(8,10,14,.96);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+  .overlay[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;max-width:760px;width:100%}
+  .card.wide{max-width:1100px}
+  .card h2{margin:0 0 8px;font-size:20px} .card h3{margin:16px 0 6px;font-size:14.5px}
+  .card p,.card li{font-size:14px;line-height:1.5;color:#cfd7e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 16px;margin:10px 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+  select{width:100%;background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .camgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(220px,1fr);gap:14px;align-items:start}
+  #cv{display:block;width:100%;height:auto;background:#000;border-radius:10px;cursor:crosshair}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:4px 0;border-bottom:1px dashed #232b38}
+  .kv:last-child{border-bottom:0}
+  .ok{color:var(--good);font-weight:600} .no{color:var(--bad);font-weight:600} .wa{color:var(--warn);font-weight:600} .na{color:var(--muted)}
+  .status{font-size:13.5px;margin-top:8px;line-height:1.45;color:#cfd7e6}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #232b38} th{color:var(--muted);font-weight:600}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:#11151d;border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:13px}
+  .chip i{width:14px;height:14px;border-radius:50%;display:inline-block}
+  .foot{color:var(--muted);font-size:12px;margin:8px 2px 0}
+  @media (max-width:760px){.grid{grid-template-columns:1fr 1fr}.camgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Movement: Colour Spots <small style="color:var(--muted);font-weight:400">camera drill, trial version</small></h1>
+  <p class="sub">Stand on the centre spot. When the cue appears on the wall, move to the matching coloured spot on the floor as fast as you can.</p>
+
+  <div class="hud">
+    <span>Trial <b id="hTrial">–</b></span>
+    <span>Level <b id="hLevel">–</b></span>
+    <span>Last start <b id="hStart">–</b></span>
+    <span>Last arrival <b id="hArrive">–</b></span>
+    <span>Tracking <b id="hTrack">–</b></span>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="c" width="1280" height="720"></canvas>
+
+    <!-- ===== start screen ===== -->
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h2>Colour Spots</h2>
+        <p>Four coloured spots on the floor (two in the 2-spot version) and one centre spot. Stand on the centre. A cue appears on the wall: move to the spot it points to. The camera measures <b>when you start moving</b>, <b>when you arrive</b>, and <b>which spot you reached</b>. Nothing is filmed or saved: only positions and times.</p>
+        <div class="chips">
+          <span class="chip"><i style="background:#e5484d"></i>1 · Red · front left</span>
+          <span class="chip"><i style="background:#3b82f6"></i>2 · Blue · front right</span>
+          <span class="chip"><i style="background:#22c55e"></i>3 · Green · back left</span>
+          <span class="chip"><i style="background:#facc15"></i>4 · Yellow · back right</span>
+        </div>
+        <p class="foot" style="margin-top:0">"Front" is the side nearer the wall and camera; left and right are the athlete's, facing the wall. In the 2-spot version: red on the left, blue on the right.</p>
+        <div class="grid">
+          <div><label for="optLevel">Starting level</label><select id="optLevel">
+            <option value="1" selected>1 · colour stays on</option><option value="2">2 · colour flashes 1 s</option>
+            <option value="3">3 · colour word</option><option value="4">4 · number code</option>
+            <option value="5">5 · word in a clashing ink: go to the ink</option><option value="6">6 · flash + stay-still cues</option>
+            <option value="7">7 · clashing ink + stay-still</option><option value="8">8 · clashing ink + stay-still, 0.6 s</option></select></div>
+          <div><label for="optTrials">Trials</label><select id="optTrials">
+            <option value="12">12</option><option value="16" selected>16</option><option value="20">20</option><option value="24">24</option></select></div>
+          <div><label for="optSpots">Spots</label><select id="optSpots">
+            <option value="4" selected>4 spots</option><option value="2">2 spots (left / right)</option></select></div>
+          <div><label for="optRadius">Spot size (radius)</label><select id="optRadius">
+            <option value="0.4">0.4 m</option><option value="0.5" selected>0.5 m</option><option value="0.6">0.6 m</option></select></div>
+          <div><label for="optSens">Start sensitivity (% of body length)</label><select id="optSens">
+            <option value="4">4% (most sensitive)</option><option value="6" selected>6%</option><option value="8">8%</option><option value="10">10%</option><option value="12">12% (least sensitive)</option></select></div>
+          <div><label for="optInput">Input</label><select id="optInput">
+            <option value="camera" selected>Camera</option><option value="demo">Demo: simulated athlete (no camera)</option></select></div>
+        </div>
+        <p class="foot">Level goes up after 3 or 4 correct out of 4 trials, down after 0 or 1. Raise the start sensitivity number if the camera reports starts when the athlete is standing still (the camera test's stand-still wobble × 2 is a good value).</p>
+        <div class="row"><button class="btn" id="startBtn">Start</button></div>
+      </div>
+    </div>
+
+    <!-- ===== camera / floor setup ===== -->
+    <div class="overlay" id="camOverlay" hidden>
+      <div class="card wide">
+        <h2>Camera and floor</h2>
+        <div class="camgrid">
+          <div><canvas id="cv" width="1280" height="720"></canvas></div>
+          <div>
+            <div class="kv"><span>Camera</span><b id="lCam">–</b></div>
+            <div class="kv"><span>Frame rate</span><b id="lFps">–</b></div>
+            <div class="kv"><span>Athlete found (3 s)</span><b id="lDet">–</b></div>
+            <div class="kv"><span>Feet visible (3 s)</span><b id="lFeet">–</b></div>
+            <div class="kv"><span>Floor position</span><b id="lPos">–</b></div>
+            <div style="margin-top:12px"><label for="calSide">Floor square side</label><select id="calSide">
+              <option value="2">2 m</option><option value="2.5">2.5 m</option><option value="3" selected>3 m</option><option value="3.5">3.5 m</option><option value="4">4 m</option></select></div>
+            <div class="status" id="camStatus">Starting the camera…</div>
+            <div class="row"><button class="btn ghost" id="redoBtn">Redo floor clicks</button><button class="btn" id="goBtn" disabled>Continue</button></div>
+          </div>
+        </div>
+        <p class="foot">Click the square's four corner markers <b>at their base</b>, in this order as you see them on the camera image: <b>1</b> near left, <b>2</b> near right, <b>3</b> far right, <b>4</b> far left ("near" = closest to the camera). The floor is remembered on this device; redo it if the camera or markers move.</p>
+      </div>
+    </div>
+
+    <!-- ===== end screen ===== -->
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="card">
+        <h2>Done</h2>
+        <div id="endBody"></div>
+        <div class="row"><button class="btn" id="againBtn">Back to start</button></div>
+      </div>
+    </div>
+  </div>
+  <p class="foot">Trial version: checked with a simulated athlete only. Times are measured from when the cue is drawn; a projector or TV shows it a little later, so compare an athlete only with themselves on the same setup.</p>
+</div>
+
+<script src="kit.js"></script>
+<script>
+(function(){
+  "use strict";
+  var DRILL_ID = "move-colour-spots";
+
+  /* Result reporting and the number helpers live in kit.js (shared by every drill). */
+  function bpnyReport(p){ BPNYKit.report(DRILL_ID, p, function(){ return typeof G !== "undefined" && G ? G.results : null; }); }
+
+  /* ================= settings that are not on the start screen ================= */
+  // the tracking library ships with the site (site/vendor/mediapipe); only the pose model comes from Google
+  var MP_VER = "1.1.0", MP_BASE = new URL("../vendor/mediapipe/tasks-vision-" + MP_VER, location.href).href;
+  var MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  var FLOOR_KEY = "bpny-move-floor-v1";
+  var BLOCK = 4;                 // trials per level decision
+  var NOGO_WINDOW = 1500;        // ms the athlete must stay still on a stay-still cue
+  var SETTLE_MS = 400;           // ms of position averaged after arrival (spot accuracy)
+  var FEEDBACK_MS = 900;
+  var READY_MS = 600;            // ms standing still on the centre before the foreperiod starts
+  var LEVELS = {                 // cue: colour | word | number | ink ; show: ms the cue stays (0 = until arrival) ; nogo: share of stay-still trials ; limit: ms to arrive
+    1: { cue: "colour", show: 0,    nogo: 0,   limit: 4000 },
+    2: { cue: "colour", show: 1000, nogo: 0,   limit: 3500 },
+    3: { cue: "word",   show: 0,    nogo: 0,   limit: 3500 },
+    4: { cue: "number", show: 0,    nogo: 0,   limit: 3500 },
+    5: { cue: "ink",    show: 0,    nogo: 0,   limit: 3500 },
+    6: { cue: "colour", show: 1000, nogo: .25, limit: 3000 },
+    7: { cue: "ink",    show: 0,    nogo: .25, limit: 3000 },
+    8: { cue: "ink",    show: 600,  nogo: .25, limit: 2500 }
+  };
+  var COLOURS = [
+    { key: "red",    name: "RED",    num: 1, css: "#e5484d" },
+    { key: "blue",   name: "BLUE",   num: 2, css: "#3b82f6" },
+    { key: "green",  name: "GREEN",  num: 3, css: "#22c55e" },
+    { key: "yellow", name: "YELLOW", num: 4, css: "#facc15" }
+  ];
+
+  var $ = function(id){ return document.getElementById(id); };
+  var dist = function(a, b){ return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  var meanPt = function(a){ return [a.reduce(function(s, p){ return s + p[0]; }, 0) / a.length, a.reduce(function(s, p){ return s + p[1]; }, 0) / a.length]; };
+  function median(a){ if(!a.length) return null; a = a.slice().sort(function(x, y){ return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+  function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+  function gauss(){ var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  /* ================= floor geometry ================= */
+  function solve(A, b){ var n = b.length, M = A.map(function(r, i){ return r.concat([b[i]]); });
+    for(var c = 0; c < n; c++){ var p = c; for(var r = c + 1; r < n; r++) if(Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if(Math.abs(M[p][c]) < 1e-12) return null; var t = M[c]; M[c] = M[p]; M[p] = t;
+      for(r = 0; r < n; r++){ if(r === c) continue; var f = M[r][c] / M[c][c]; for(var k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } }
+    return M.map(function(r, i){ return r[n] / r[i]; }); }
+  function homography(src, dst){ var A = [], b = [];
+    for(var i = 0; i < 4; i++){ var x = src[i][0], y = src[i][1], u = dst[i][0], v = dst[i][1];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+    var h = solve(A, b); return h ? h.concat([1]) : null; }
+  function applyH(H, p){ var w = H[6] * p[0] + H[7] * p[1] + H[8]; return [(H[0] * p[0] + H[1] * p[1] + H[2]) / w, (H[3] * p[0] + H[4] * p[1] + H[5]) / w]; }
+  function convex(p){ var s = 0; for(var i = 0; i < 4; i++){ var a = p[i], b = p[(i + 1) % 4], c = p[(i + 2) % 4];
+    var g = Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])); if(!g) return false; if(!s) s = g; else if(g !== s) return false; } return true; }
+
+  /* Floor coordinates in metres: x runs from the near-left marker (as the camera sees it) to the near-right one,
+     y runs away from the camera. The athlete faces the camera, so their LEFT is the camera's right (large x). */
+  function layout(side, spots, radius){
+    var d = Math.min(side / 2 - radius - 0.05, Math.max(0.55, radius + 0.15)), c = [side / 2, side / 2], out = [];
+    if(spots === 2){ out = [{ c: COLOURS[0], p: [side - d, side / 2] }, { c: COLOURS[1], p: [d, side / 2] }]; }
+    else out = [{ c: COLOURS[0], p: [side - d, d] }, { c: COLOURS[1], p: [d, d] }, { c: COLOURS[2], p: [side - d, side - d] }, { c: COLOURS[3], p: [d, side - d] }];
+    return { side: side, centre: c, spots: out, radius: radius };
+  }
+
+  /* ================= game state ================= */
+  var G = null;
+  var cam = { stream: null, video: null, landmarker: null, H: null, Hinv: null, clicks: [], hist: [], frameT: [], last: null, looping: false, lastTs: 0, w: 0, h: 0 };
+  var sim = null;
+
+  function newGame(){
+    var level = +$("optLevel").value;
+    G = {
+      level: level, startLevel: level, trials: +$("optTrials").value, spots: +$("optSpots").value, radius: +$("optRadius").value,
+      sens: +$("optSens").value, input: $("optInput").value, results: [], i: 0, block: [], falseStarts: 0, endLevel: level,
+      phase: "wait", phaseT: 0, trial: null, hips: [], lastSample: null, trail: [], msg: "", done: false, fps: null
+    };
+  }
+
+  /* ---------- trial setup ---------- */
+  function makeTrial(){
+    var L = LEVELS[G.level], pool = COLOURS.slice(0, G.spots), target = pick(pool);
+    // "ink" cue: a colour WORD printed in the target's ink; the word always names a different colour
+    var word = L.cue === "ink" ? pick(pool.filter(function(c){ return c !== target; })) : null;
+    return { n: G.i + 1, level: G.level, cue: L.cue, show: L.show, limit: L.limit, nogo: Math.random() < L.nogo, target: target, word: word,
+      cueT: null, onset: null, arrival: null, chosen: null, settle: [] };
+  }
+  function setPhase(p, now){ G.phase = p; G.phaseT = now; }
+
+  /* ---------- every tracking sample (camera frame or simulated) goes through here ----------
+     s = { t: capture time (ms, performance.now clock), floor: [x,y] metres or null, hip: [px,py] or null, scale: body length px } */
+  function onSample(s){
+    if(!G || G.done) return;
+    G.lastSample = s;
+    if(s.hip){ G.hips.push({ t: s.t, p: s.hip, sc: s.scale }); while(G.hips.length && s.t - G.hips[0].t > 1500) G.hips.shift(); }
+    if(s.floor){ G.trail.push(s.floor); if(G.trail.length > 24) G.trail.shift(); }
+    var lay = G.lay, now = s.t, T = G.trial;
+
+    if(G.phase === "wait"){
+      var inCentre = s.floor && dist(s.floor, lay.centre) <= Math.max(0.35, lay.radius * 0.8);
+      if(!inCentre || !stillFor(READY_MS, now)){ G.readySince = null; G.msg = s.floor ? "Stand still on the centre spot" : "Step into view: the camera can't see your feet"; return; }
+      G.msg = "Get ready…";
+      setPhase("fore", now); G.foreUntil = now + 700 + Math.random() * 1100;
+      return;
+    }
+    if(G.phase === "fore"){
+      if(moved(now, G.foreBase || (G.foreBase = baseline(now)))){ G.falseStarts++; G.foreBase = null; G.msg = "Too early: wait for the cue"; setPhase("wait", now); return; }
+      if(now >= G.foreUntil){ G.foreBase = null; G.trial = makeTrial(); G.trial.base = baseline(now); setPhase("cue", now); }
+      return;
+    }
+    if(G.phase === "cue" && T){
+      if(T.cueT === null || now < T.cueT) return;          // samples captured before the cue reached the screen
+      if(T.onset === null && moved(now, T.base)) T.onset = now;
+      var el = now - T.cueT;
+      if(T.nogo){
+        if(T.onset !== null) return finishTrial(false, now, "moved");
+        if(el >= NOGO_WINDOW) return finishTrial(true, now, "stayed");
+        return;
+      }
+      if(s.floor){
+        for(var k = 0; k < lay.spots.length; k++){
+          if(dist(s.floor, lay.spots[k].p) <= lay.radius){ T.arrival = now; T.chosen = lay.spots[k]; T.settle = [s.floor]; setPhase("settle", now); return; }
+        }
+      }
+      if(el >= T.limit) return finishTrial(false, now, "timeout");
+      return;
+    }
+    if(G.phase === "settle" && T){
+      if(s.floor) T.settle.push(s.floor);
+      if(now - G.phaseT >= SETTLE_MS) finishTrial(T.chosen.c === T.target, now, T.chosen.c === T.target ? "right" : "wrong");
+    }
+  }
+  function baseline(now){ var a = G.hips.filter(function(h){ return now - h.t <= 400; }); if(!a.length) return null;
+    return { p: meanPt(a.map(function(h){ return h.p; })), sc: a.reduce(function(s, h){ return s + h.sc; }, 0) / a.length }; }
+  function moved(now, base){ if(!base) return false; var h = G.hips[G.hips.length - 1]; if(!h || now - h.t > 200) return false;
+    return dist(h.p, base.p) / base.sc * 100 > G.sens; }
+  function stillFor(ms, now){ var a = G.hips.filter(function(h){ return now - h.t <= ms; }); if(a.length < 4 || now - a[0].t < ms * 0.8) return false;
+    var m = meanPt(a.map(function(h){ return h.p; })), sc = a[0].sc; return a.every(function(h){ return dist(h.p, m) / sc * 100 < G.sens * 0.6; }); }
+
+  function finishTrial(correct, now, how){
+    var T = G.trial, sp = T.chosen, err = null;
+    if(sp && T.settle.length) err = Math.round(dist(meanPt(T.settle), sp.p) * 100);
+    var r = { trial: T.n, level: T.level, cue: T.cue, target: T.target.key, word: T.word ? T.word.key : null, nogo: T.nogo,
+      chosen: sp ? sp.c.key : null, correct: correct, outcome: how,
+      startMs: T.onset !== null ? Math.round(T.onset - T.cueT) : null, arriveMs: T.arrival !== null ? Math.round(T.arrival - T.cueT) : null,
+      spotErrCm: err, falseStartsBefore: G.falseStarts };
+    G.results.push(r); G.falseStarts = 0; G.block.push(correct);
+    G.fb = { ok: correct, r: r }; setPhase("feedback", now);
+    $("hStart").textContent = r.startMs !== null ? r.startMs + " ms" : "–";
+    $("hArrive").textContent = r.arriveMs !== null ? (r.arriveMs / 1000).toFixed(2) + " s" : "–";
+    if(G.block.length >= BLOCK){
+      var ok = G.block.filter(Boolean).length;
+      if(ok >= 3) G.level = Math.min(8, G.level + 1); else if(ok <= 1) G.level = Math.max(1, G.level - 1);
+      G.block = [];
+    }
+    G.endLevel = G.level;
+    G.i++;
+    setTimeout(function(){
+      if(!G || G.done) return;
+      G.trial = null;
+      if(G.i >= G.trials) endGame(); else { setPhase("wait", performance.now()); hud(); }
+    }, FEEDBACK_MS);
+  }
+
+  /* ================= drawing (what the athlete sees on the wall) ================= */
+  var cv = $("c"), ctx = cv.getContext("2d"), W = 1280, H = 720;
+  function resize(){ var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if(!r.width) return; W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  window.addEventListener("resize", resize);
+  if(window.ResizeObserver) new ResizeObserver(resize).observe(cv);
+
+  function rr(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function text(s, x, y, size, color, weight){ ctx.font = (weight || 700) + " " + Math.round(size) + "px system-ui,-apple-system,Segoe UI,sans-serif"; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s, x, y); }
+
+  /* largest font size (up to maxSize) at which the word fits in maxWidth */
+  function fitSize(s, maxWidth, maxSize, weight){ ctx.font = weight + " 100px system-ui,-apple-system,Segoe UI,sans-serif"; var wd = ctx.measureText(s).width || 1; return Math.min(maxSize, 100 * maxWidth / wd); }
+  function drawCue(T, x, y, w, h, now){
+    var visible = T.show === 0 || now - T.cueT < T.show;
+    if(!visible){ text("?", x + w / 2, y + h / 2, h * 0.2, "#3a4456"); return; }
+    if(T.cue === "colour"){ rr(x + w * .12, y + h * .12, w * .76, h * .76, 28); ctx.fillStyle = T.target.css; ctx.fill(); }
+    else if(T.cue === "word"){ text(T.target.name, x + w / 2, y + h / 2, fitSize(T.target.name, w * .86, h * .3, 800), "#ffffff", 800); }
+    else if(T.cue === "number"){ text(String(T.target.num), x + w / 2, y + h / 2, h * .5, "#ffffff", 800); }
+    else { text(T.word.name, x + w / 2, y + h / 2, fitSize(T.word.name, w * .86, h * .3, 900), T.target.css, 900); }
+    if(T.nogo){ ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(10, h * .04); ctx.lineCap = "round"; var m = Math.min(w, h) * .3, cx = x + w / 2, cy = y + h / 2;
+      ctx.beginPath(); ctx.moveTo(cx - m, cy - m); ctx.lineTo(cx + m, cy + m); ctx.moveTo(cx + m, cy - m); ctx.lineTo(cx - m, cy + m); ctx.stroke(); }
+  }
+
+  function drawMap(x, y, size){
+    var lay = G.lay, S = lay.side, k = size / S;
+    var P = function(p){ return [x + (S - p[0]) * k, y + p[1] * k]; };    // athlete's view: their left on the left, wall at the top
+    text("WALL / CAMERA", x + size / 2, y - 14, 12, "#7c8799", 600);
+    ctx.strokeStyle = "#3a4456"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.strokeRect(x, y, size, size); ctx.setLineDash([]);
+    var c = P(lay.centre); ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(0.35, lay.radius * 0.8) * k, 0, 7); ctx.strokeStyle = "#8f98a8"; ctx.lineWidth = 2; ctx.stroke();
+    lay.spots.forEach(function(sp){ var q = P(sp.p); ctx.beginPath(); ctx.arc(q[0], q[1], lay.radius * k, 0, 7); ctx.fillStyle = sp.c.css + "55"; ctx.fill(); ctx.strokeStyle = sp.c.css; ctx.lineWidth = 3; ctx.stroke(); });
+    if(G.trail.length > 1){ ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 2; ctx.beginPath(); G.trail.forEach(function(p, i){ var q = P(p); if(i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); }
+    var s = G.lastSample;
+    if(s && s.floor){ var a = P(s.floor); ctx.beginPath(); ctx.arc(a[0], a[1], 9, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.stroke(); }
+    text("BACK", x + size / 2, y + size + 16, 12, "#7c8799", 600);
+    ctx.beginPath(); ctx.arc(x + 8, y + size + 40, 7, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.textAlign = "left"; ctx.font = "600 13px system-ui,sans-serif"; ctx.fillStyle = "#9aa5b8"; ctx.fillText("= athlete (feet), as the camera sees them", x + 22, y + size + 41);
+  }
+
+  function draw(now){
+    requestAnimationFrame(draw);
+    if(G && G.input === "demo" && !G.done) simTick(now);
+    ctx.fillStyle = "#0b0e13"; ctx.fillRect(0, 0, W, H);
+    if(!G || !G.lay) return;
+    var T = G.trial, cueW = W * 0.64, pad = 18;
+    if(G.phase === "cue" && T){
+      if(T.cueT === null) T.cueT = now;                   // the frame the cue is first drawn
+      drawCue(T, pad, pad, cueW - pad * 2, H - pad * 2, now);
+    } else if(G.phase === "settle"){ text("…", cueW / 2, H / 2, H * .2, "#3a4456");
+    } else if(G.phase === "feedback" && G.fb){
+      var r = G.fb.r, good = G.fb.ok;
+      text(good ? "✓" : "✗", cueW / 2, H * .36, H * .3, good ? "#46c37b" : "#e8604c", 800);
+      var line = r.nogo ? (good ? "Stayed still" : "Moved on a stay-still cue") : r.outcome === "timeout" ? "Too slow" : (good ? "Right spot" : "Wrong spot");
+      text(line, cueW / 2, H * .6, H * .055, "#e8ecf3", 700);
+      var bits = []; if(r.startMs !== null) bits.push("start " + r.startMs + " ms"); if(r.arriveMs !== null) bits.push("arrive " + (r.arriveMs / 1000).toFixed(2) + " s"); if(r.spotErrCm !== null) bits.push(r.spotErrCm + " cm from the spot centre");
+      text(bits.join("   ·   "), cueW / 2, H * .7, H * .035, "#9aa5b8", 600);
+    } else {
+      text(G.msg || "Stand on the centre spot", cueW / 2, H * .45, H * .055, "#e8ecf3", 700);
+      text(G.phase === "fore" ? "watch the wall" : "back to the middle", cueW / 2, H * .56, H * .032, "#9aa5b8", 600);
+    }
+    ctx.fillStyle = "#11151d"; ctx.fillRect(cueW, 0, W - cueW, H);
+    var size = Math.min(W - cueW - 60, H - 120); drawMap(cueW + (W - cueW - size) / 2, 50, size);
+    if(G.input === "camera" && cam.video && cam.video.readyState >= 2){
+      var tw = Math.min(W - cueW - 40, 200), th = tw * cam.h / Math.max(1, cam.w);
+      if(H - th - 12 > 50 + size + 30){ ctx.save(); ctx.globalAlpha = .8; ctx.drawImage(cam.video, cueW + 20, H - th - 12, tw, th); ctx.restore(); }
+    }
+  }
+
+  /* ================= demo: a simulated athlete (no camera) ================= */
+  function simInit(){ var c = G.lay.centre; sim = { pos: c.slice(), vel: 0, plan: null, lastT: null }; }
+  function simTick(now){
+    if(!sim) return;
+    if(sim.lastT === null) sim.lastT = now;
+    if(now - sim.lastT < 33) return;                       // about 30 samples per second, like a webcam
+    var dt = (now - sim.lastT) / 1000; sim.lastT = now;
+    var lay = G.lay, T = G.trial, target = lay.centre;
+    if(G.phase === "cue" && T && T.cueT !== null){
+      if(!sim.plan || sim.plan.trial !== T){
+        var skill = Math.max(.55, .94 - .045 * T.level);
+        var goes = T.nogo ? Math.random() < .2 : Math.random() < .97;
+        var spot = Math.random() < skill ? lay.spots.filter(function(s){ return s.c === T.target; })[0] : pick(lay.spots);
+        sim.plan = { trial: T, go: goes, at: T.cueT + Math.max(180, 330 + 70 * gauss() + 25 * T.level), spot: spot };
+      }
+      if(sim.plan.go && now >= sim.plan.at) target = sim.plan.spot.p;
+    } else if(G.phase === "settle" || G.phase === "feedback"){ target = sim.plan && sim.plan.go ? sim.plan.spot.p : lay.centre; }
+    if(G.phase === "wait" || G.phase === "fore") sim.plan = null;
+    var d = dist(sim.pos, target);
+    if(d > 0.02){ sim.vel = Math.min(3.2, sim.vel + 9 * dt); var stepLen = Math.min(d, sim.vel * dt);
+      sim.pos = [sim.pos[0] + (target[0] - sim.pos[0]) / d * stepLen, sim.pos[1] + (target[1] - sim.pos[1]) / d * stepLen]; }
+    else sim.vel = 0;
+    var noise = function(){ return gauss() * 0.012; };
+    var floor = [sim.pos[0] + noise(), sim.pos[1] + noise()];
+    // hip sway about 0.5% of body length, roughly a steady athlete; feet jitter about 1 cm
+    onSample({ t: now, floor: floor, hip: [sim.pos[0] * 170 + gauss() * .8, sim.pos[1] * 170 + gauss() * .8], scale: 170 });
+    G.trackOk = true;
+  }
+
+  /* ================= camera ================= */
+  function loadFloor(){ try{ return JSON.parse(localStorage.getItem(FLOOR_KEY) || "null"); }catch(e){ return null; } }
+  function saveFloor(o){ try{ localStorage.setItem(FLOOR_KEY, JSON.stringify(o)); }catch(e){} }
+  async function loadModel(){
+    var v = await import(MP_BASE + "/vision_bundle.mjs");
+    var files = await v.FilesetResolver.forVisionTasks(MP_BASE + "/wasm");
+    var o = function(d){ return { baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, runningMode: "VIDEO", numPoses: 1 }; };
+    try{ return await v.PoseLandmarker.createFromOptions(files, o("GPU")); }catch(e){ return await v.PoseLandmarker.createFromOptions(files, o("CPU")); }
+  }
+  async function startCamera(){
+    var st = $("camStatus");
+    try{
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("This browser does not allow the camera on this page.");
+      st.textContent = "Asking for camera permission…";
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }, audio: false });
+      cam.video = document.createElement("video"); cam.video.playsInline = true; cam.video.muted = true; cam.video.srcObject = cam.stream; await cam.video.play();
+      cam.w = cam.video.videoWidth; cam.h = cam.video.videoHeight; $("cv").width = cam.w; $("cv").height = cam.h;
+      st.textContent = "Loading the tracking model (the first time can take 10–30 s)…";
+      if(!cam.landmarker) cam.landmarker = await loadModel();
+      camLoop(); requestAnimationFrame(drawCam);
+      var saved = loadFloor();
+      if(saved && saved.clicks && saved.clicks.length === 4){ cam.clicks = saved.clicks.map(function(p){ return [p[0] * cam.w, p[1] * cam.h]; }); $("calSide").value = String(saved.side); }
+      updateFloor();
+    }catch(e){ st.innerHTML = "<span class='no'>" + (e && e.name === "NotAllowedError" ? "Camera permission was refused. Allow the camera in the address bar and try again." : "The camera or tracking could not start: " + ((e && e.message) || e)) + "</span> You can still try the drill with Input = Demo."; }
+  }
+  function stopCamera(){ if(cam.stream) cam.stream.getTracks().forEach(function(t){ t.stop(); }); cam.stream = null; cam.looping = false; }
+  function camLoop(){
+    if(cam.looping) return; cam.looping = true;
+    var v = cam.video;
+    var step = function(now, meta){ if(!cam.looping) return; camFrame(now, meta); next(); };
+    var next = function(){ if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else setTimeout(function(){ step(performance.now(), null); }, 16); };
+    next();
+  }
+  function camFrame(now, meta){
+    if(!cam.landmarker || cam.video.readyState < 2) return;
+    var t = (meta && typeof meta.captureTime === "number" && now - meta.captureTime >= 0 && now - meta.captureTime < 500) ? meta.captureTime : now;
+    cam.frameT.push(t); if(cam.frameT.length > 40) cam.frameT.shift();
+    var ts = Math.max(Math.round(now), cam.lastTs + 1); cam.lastTs = ts;
+    var res; try{ res = cam.landmarker.detectForVideo(cam.video, ts); }catch(e){ return; }
+    var lm = res && res.landmarks && res.landmarks[0], s = { t: t, floor: null, hip: null, scale: 1, feet: null, lm: lm };
+    if(lm){
+      var P = function(i){ return [lm[i].x * cam.w, lm[i].y * cam.h]; }, vis = function(i){ return lm[i].visibility === undefined ? 1 : lm[i].visibility; };
+      var f = [29, 30, 31, 32].filter(function(i){ return vis(i) > .5; }); if(f.length < 2) f = [27, 28].filter(function(i){ return vis(i) > .5; });
+      if(f.length){ s.feet = meanPt(f.map(P)); if(cam.H) s.floor = applyH(cam.H, s.feet); }
+      var mid = function(a, b){ return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+      s.hip = mid(P(23), P(24)); s.scale = Math.max(1, dist(mid(P(11), P(12)), mid(P(27), P(28))));
+    }
+    cam.last = s; cam.hist.push({ t: performance.now(), det: !!lm, feet: !!s.feet }); while(cam.hist.length && performance.now() - cam.hist[0].t > 3000) cam.hist.shift();
+    if(G && G.lay && !G.done && $("camOverlay").hidden) onSample(s);
+  }
+  function updateFloor(){
+    var st = $("camStatus"); cam.H = cam.Hinv = null; $("goBtn").disabled = true;
+    if(!cam.landmarker) return;                        // no tracking: never offer Continue (the error message stays)
+    if(cam.clicks.length < 4){ st.innerHTML = "<span class='wa'>Click marker " + (cam.clicks.length + 1) + " of 4</span> on the camera image (1 near left, 2 near right, 3 far right, 4 far left)."; return; }
+    if(!convex(cam.clicks)){ st.innerHTML = "<span class='no'>Those clicks cross over each other.</span> Press Redo and go around the square."; return; }
+    var S = +$("calSide").value, corners = [[0, 0], [S, 0], [S, S], [0, S]];
+    cam.H = homography(cam.clicks, corners); cam.Hinv = homography(corners, cam.clicks);
+    saveFloor({ clicks: cam.clicks.map(function(p){ return [p[0] / cam.w, p[1] / cam.h]; }), side: S, at: new Date().toISOString() });
+    st.innerHTML = "<span class='ok'>Floor mapped.</span> Check the coloured circles sit on your floor spots, then press Continue.";
+    $("goBtn").disabled = false;
+  }
+  $("cv").addEventListener("click", function(e){ if(cam.clicks.length >= 4 || !cam.landmarker) return; var r = $("cv").getBoundingClientRect();
+    cam.clicks.push([(e.clientX - r.left) / r.width * cam.w, (e.clientY - r.top) / r.height * cam.h]); updateFloor(); });
+  $("redoBtn").addEventListener("click", function(){ cam.clicks = []; updateFloor(); });
+  $("calSide").addEventListener("change", function(){ if(cam.clicks.length === 4) updateFloor(); });
+  function drawCam(){
+    if($("camOverlay").hidden || !cam.video) return;
+    requestAnimationFrame(drawCam);
+    var c2 = $("cv").getContext("2d"), w = $("cv").width, h = $("cv").height;
+    c2.drawImage(cam.video, 0, 0, w, h); c2.lineWidth = Math.max(2, w / 450);
+    cam.clicks.forEach(function(p, i){ c2.fillStyle = "#38bdf8"; c2.beginPath(); c2.arc(p[0], p[1], Math.max(6, w / 120), 0, 7); c2.fill(); c2.fillStyle = "#fff"; c2.font = "bold " + Math.max(14, w / 55) + "px system-ui"; c2.fillText(String(i + 1), p[0] + 12, p[1] - 10); });
+    if(cam.Hinv && G){
+      var lay = layout(+$("calSide").value, G.spots, G.radius), toI = function(p){ return applyH(cam.Hinv, p); };
+      var circ = function(cpt, r, col){ c2.strokeStyle = col; c2.beginPath(); for(var k = 0; k <= 36; k++){ var a = k / 36 * Math.PI * 2, q = toI([cpt[0] + r * Math.cos(a), cpt[1] + r * Math.sin(a)]); if(k) c2.lineTo(q[0], q[1]); else c2.moveTo(q[0], q[1]); } c2.stroke(); };
+      circ(lay.centre, Math.max(0.35, lay.radius * 0.8), "#ffffff");
+      lay.spots.forEach(function(sp){ circ(sp.p, lay.radius, sp.c.css); });
+    }
+    if(cam.last && cam.last.feet){ c2.fillStyle = "#fff"; c2.beginPath(); c2.arc(cam.last.feet[0], cam.last.feet[1], Math.max(7, w / 100), 0, 7); c2.fill(); }
+    var n = cam.hist.length, det = n ? cam.hist.filter(function(x){ return x.det; }).length / n : 0, ft = n ? cam.hist.filter(function(x){ return x.feet; }).length / n : 0;
+    var fps = cam.frameT.length > 5 ? (cam.frameT.length - 1) * 1000 / (cam.frameT[cam.frameT.length - 1] - cam.frameT[0]) : 0;
+    var set = function(id, txt, cls){ $(id).textContent = txt; $(id).className = cls || ""; };
+    set("lCam", cam.w + "×" + cam.h); set("lFps", fps ? fps.toFixed(0) + " fps" : "–", fps >= 25 ? "ok" : fps >= 15 ? "wa" : "no");
+    set("lDet", n ? Math.round(det * 100) + "%" : "–", det >= .95 ? "ok" : det >= .8 ? "wa" : "no");
+    set("lFeet", n ? Math.round(ft * 100) + "%" : "–", ft >= .95 ? "ok" : ft >= .8 ? "wa" : "no");
+    set("lPos", cam.last && cam.last.floor ? cam.last.floor[0].toFixed(2) + ", " + cam.last.floor[1].toFixed(2) + " m" : "–", "na");
+    if(G) G.fps = fps ? Math.round(fps) : null;
+  }
+
+  /* ================= flow ================= */
+  function hud(){
+    $("hTrial").textContent = G ? Math.min(G.i + 1, G.trials) + " / " + G.trials : "–";
+    $("hLevel").textContent = G ? String(G.level) : "–";
+    $("hTrack").textContent = !G ? "–" : G.input === "demo" ? "simulated" : (G.lastSample && G.lastSample.floor ? "feet found" : "looking…");
+  }
+  function startGame(){
+    newGame(); $("startOverlay").hidden = true; $("endOverlay").hidden = true;
+    if(G.input === "demo"){ G.lay = layout(3, G.spots, G.radius); simInit(); setPhase("wait", performance.now()); hud(); return; }
+    $("camOverlay").hidden = false; startCamera();
+  }
+  $("goBtn").addEventListener("click", function(){
+    G.lay = layout(+$("calSide").value, G.spots, G.radius); $("camOverlay").hidden = true; setPhase("wait", performance.now()); hud();
+  });
+  setInterval(function(){ if(G && !G.done) hud(); }, 500);
+
+  function endGame(){
+    G.done = true; stopCamera();
+    var r = G.results, go = r.filter(function(x){ return !x.nogo; }), ng = r.filter(function(x){ return x.nogo; }), ok = r.filter(function(x){ return x.correct; });
+    var st = go.filter(function(x){ return x.correct && x.startMs !== null; }).map(function(x){ return x.startMs; });
+    var ar = go.filter(function(x){ return x.correct && x.arriveMs !== null; }).map(function(x){ return x.arriveMs; });
+    var er = go.filter(function(x){ return x.spotErrCm !== null; }).map(function(x){ return x.spotErrCm; });
+    var lv = ok.map(function(x){ return x.level; });
+    var pct = r.length ? Math.round(ok.length / r.length * 100) : null;
+    var payload = BPNYKit.addTime({
+      level: lv.length ? Math.max.apply(null, lv) : 0, levelLabel: "Top level with a correct move",
+      accuracy: pct, accuracyLabel: "Correct moves %",
+      extras: { endLevel: G.endLevel, trials: r.length, correct: ok.length,
+        wrongSpot: go.filter(function(x){ return x.outcome === "wrong"; }).length, timeouts: go.filter(function(x){ return x.outcome === "timeout"; }).length,
+        stayStillTrials: ng.length, stayStillErrors: ng.filter(function(x){ return !x.correct; }).length,
+        falseStarts: r.reduce(function(s, x){ return s + x.falseStartsBefore; }, 0),
+        medianStartMs: median(st), medianArriveMs: median(ar), medianSpotErrCm: median(er),
+        input: G.input, spots: G.spots, radiusM: G.radius, sensPct: G.sens, squareM: G.lay.side,
+        camera: G.input === "camera" ? cam.w + "x" + cam.h : null, cameraFps: G.input === "camera" ? G.fps : null }
+    }, st, "move start", 1);
+    bpnyReport(payload);
+    $("endBody").innerHTML = "<p><b>" + ok.length + " of " + r.length + "</b> correct (" + pct + "%) · finished at level <b>" + G.endLevel + "</b>" + (G.input === "demo" ? " · <span class='wa'>demo (simulated athlete)</span>" : "") + "</p>" +
+      "<table><tr><th>Median start</th><th>Median arrival</th><th>Median distance from spot centre</th><th>False starts</th></tr><tr><td>" +
+      (median(st) !== null ? Math.round(median(st)) + " ms" : "–") + "</td><td>" + (median(ar) !== null ? (median(ar) / 1000).toFixed(2) + " s" : "–") + "</td><td>" +
+      (median(er) !== null ? Math.round(median(er)) + " cm" : "–") + "</td><td>" + payload.extras.falseStarts + "</td></tr></table>";
+    $("endOverlay").hidden = false;
+  }
+  $("againBtn").addEventListener("click", function(){ $("endOverlay").hidden = true; $("startOverlay").hidden = false; G = null; sim = null; hud(); });
+  $("startBtn").addEventListener("click", startGame);
+  window.addEventListener("pagehide", stopCamera);
+  window.__mv = { get G(){ return G; }, layout: layout, onSample: onSample };   // test hook
+  resize(); requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
