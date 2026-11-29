@@ -353,8 +353,10 @@
     function loadFloor(){ try{ return JSON.parse(localStorage.getItem(FLOOR_KEY) || "null"); }catch(e){ return null; } }
     function saveFloor(o){ try{ localStorage.setItem(FLOOR_KEY, JSON.stringify(o)); }catch(e){} }
     async function loadModel(){
-      var base = new URL("../vendor/mediapipe/tasks-vision-" + MP_VER, location.href).href;   // shipped with the site
-      var v = await import(base + "/vision_bundle.mjs");
+      // the copy shipped with the site; a single-file copy opened from disk has none, so it falls back to the public CDN
+      var base = null, v = null, cdn = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MP_VER;
+      if(/^https?:$/.test(location.protocol)){ try{ base = new URL("../vendor/mediapipe/tasks-vision-" + MP_VER, location.href).href; v = await import(base + "/vision_bundle.mjs"); }catch(e){ v = null; } }
+      if(!v){ base = cdn; v = await import(base + "/vision_bundle.mjs"); }
       var files = await v.FilesetResolver.forVisionTasks(base + "/wasm");
       var o = function(d){ return { baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, runningMode: "VIDEO", numPoses: 1 }; };
       try{ return await v.PoseLandmarker.createFromOptions(files, o("GPU")); }catch(e){ return await v.PoseLandmarker.createFromOptions(files, o("CPU")); }

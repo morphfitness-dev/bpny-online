@@ -42,7 +42,7 @@ Four trial drills where the athlete answers by moving to coloured spots on the f
 
 - `site/drills/move-kit.js` is the shared engine: page, camera and floor setup, start and arrival detection, trials, levels, feedback, results, and the **Demo** input (a simulated athlete, also used by the tests). Each drill page only describes its cues and correct answers in `makeTrial`.
 - Room setup, cone positions and how answers are recorded: [docs/MOVEMENT-SETUP.md](docs/MOVEMENT-SETUP.md). Pictures: [docs/images/colour-spots-storyboard.png](docs/images/colour-spots-storyboard.png).
-- `node tools/build-standalone.js` writes single-file copies to `dist/standalone/` that open straight from disk in Chrome (Demo only; camera mode needs the full site).
+- `node tools/build-standalone.js` writes single-file copies to `dist/standalone/` that open straight from disk in Chrome, including `bpny-movement-drills.html` with all four behind a menu. Demo works offline; Camera works there too when online (the tracking library then loads from the jsdelivr CDN, since the copy in `site/vendor` is not in the file). Results are not saved in these copies.
 - Not yet tried with a person in a real room.
 
 ## Adding or changing a drill
