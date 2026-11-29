@@ -136,6 +136,21 @@ test("Numbers Game: demo run; the answer matches the counts in the zone(s)", asy
   }
 });
 
+test("Peripheral Spots: demo run; flash = its corner's spot, centre check = last centre symbol's spot", async () => {
+  const { ctx, msgs, errors } = await demoRun("move-peripheral-spots", { optTrials: "24", optLevel: "5", optCentre: "mix" });
+  const p = commonChecks("move-peripheral-spots", msgs, 24, errors);
+  const FLASH = [200, 180, 160, 140, 120, 110, 100, 80];
+  for (const r of p.trials) {
+    if (r.kind === "centre-check") { assert.equal(r.expected, r.lastCentre); assert.equal(r.flashMs, undefined); }
+    else { assert.equal(r.kind, "peripheral"); assert.equal(r.expected, r.target); assert.equal(r.flashMs, FLASH[r.level - 1]); assert.ok(r.flashMs <= 200, "flash too short to look at"); }
+    if (r.decoy) assert.notEqual(r.decoy, r.target);
+    assert.ok(r.centreShownBefore >= 2, "several centre symbols before the flash or freeze");
+  }
+  assert.ok(p.trials.some((r) => r.kind === "centre-check") && p.trials.some((r) => r.kind === "peripheral"), "both kinds of trial");
+  assert.ok("centreCheckCorrectPct" in p.extras && "peripheralCorrectPct" in p.extras);
+  await ctx.close();
+});
+
 /* The engine's decisions, driven with hand-made samples (as a camera would send them). */
 test("engine: false start, right, wrong, timeout, stay cues, moving before GO, multi-step", async () => {
   const { ctx, page, fr, errors } = await open("move-colour-spots", { optInput: "demo", optTrials: "24", optLevel: "1", optSpots: "4", optSens: "6" });

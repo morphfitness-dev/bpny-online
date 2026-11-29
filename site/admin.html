@@ -689,7 +689,7 @@
           t.forEach(function(row){ Object.keys(row).forEach(function(k){ if(keys.indexOf(k) < 0) keys.push(k); }); });
           body.push({ r: r, t: t, asg: asg, m: m });
         });
-        var MS = { "stop-and-go": 1, "hockey-pass-or-hold": 1, "saccade-trainer": 1, "peripheral-trainer": 1, "saccade-sequence-memory": 1, "hockey-pass-or-hold-3d": 1, "hockey-whos-open-3d": 1, "move-colour-spots": 1, "move-sequence-run": 1, "move-memory-match": 1, "move-rule-switch": 1, "move-saccade-spots": 1, "move-stop-and-go": 1, "move-numbers-game": 1 };   // these drills record times in milliseconds; the others record seconds
+        var MS = { "stop-and-go": 1, "hockey-pass-or-hold": 1, "saccade-trainer": 1, "peripheral-trainer": 1, "saccade-sequence-memory": 1, "hockey-pass-or-hold-3d": 1, "hockey-whos-open-3d": 1, "move-colour-spots": 1, "move-sequence-run": 1, "move-memory-match": 1, "move-rule-switch": 1, "move-saccade-spots": 1, "move-stop-and-go": 1, "move-numbers-game": 1, "move-peripheral-spots": 1 };   // these drills record times in milliseconds; the others record seconds
         var out = [["when", "athlete", "drill", "session", "session_date", "refresh_hz", "time_unit_for_rt_fields", "result_id"].concat(keys)];
         body.forEach(function(b){ b.t.forEach(function(row){ n++; out.push([b.r.created_at, nameOf(b.r.athlete_id), dName(b.r.drill), b.asg ? b.asg.title : "", b.asg ? b.asg.session_date : "", b.m.hz, MS[b.r.drill] ? "milliseconds" : "seconds", b.r.id].concat(keys.map(function(k){ return row[k]; }))); }); });
         if(!n){ toast("No round-by-round data in these results. It is recorded for drills finished after this update.", true); }

@@ -293,7 +293,10 @@
       if(G && G.input === "demo" && !G.done) simTick(now);
       ctx.fillStyle = "#0b0e13"; ctx.fillRect(0, 0, W, H);
       if(!G || !G.lay) return;
-      var T = G.trial, cueW = W * 0.64, pad = 18, rect = { x: pad, y: pad, w: cueW - pad * 2, h: H - pad * 2 };
+      // spec.fullWallCue: while a cue is on, it uses the whole wall and the floor map is hidden (peripheral drills: no
+      // bright map in side vision, and the centre of the cue is the centre of the wall). The map returns between trials.
+      var full = spec.fullWallCue && G.phase === "cue";
+      var T = G.trial, cueW = full ? W : W * 0.64, pad = 18, rect = { x: pad, y: pad, w: cueW - pad * 2, h: H - pad * 2 };
       if(G.phase === "cue" && T){
         if(T.cueT === null) T.cueT = now;                       // the frame the cue is first drawn
         T.draw(ctx, rect, now - T.cueT, T);
@@ -312,6 +315,7 @@
         text(ctx, G.msg || "Stand on the centre spot", cueW / 2, H * .45, H * .055, "#e8ecf3", 700);
         text(ctx, G.phase === "fore" ? "watch the wall" : "back to the middle", cueW / 2, H * .56, H * .032, "#9aa5b8", 600);
       }
+      if(full) return;
       ctx.fillStyle = "#11151d"; ctx.fillRect(cueW, 0, W - cueW, H);
       var size = Math.min(W - cueW - 60, H - 120); drawMap(cueW + (W - cueW - size) / 2, 50, size);
     }

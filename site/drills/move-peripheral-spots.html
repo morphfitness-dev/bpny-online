@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement: Peripheral Spots (camera, trial)</title>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="move-kit.js"></script>
+<script>
+/* Movement: Peripheral Spots. Side vision, answered by moving, with a central task that keeps the eyes in the
+   middle. A stream of symbols (numbers, letters or colours) changes in the centre; the athlete calls each one out
+   loud. At a random moment a dot flashes briefly out in one corner of the screen: run to that corner's floor spot.
+   The flash is shorter than the time needed to start an eye movement toward it, so it has to be seen with side
+   vision. On about 1 trial in 3 there is no flash: the stream freezes on "?" and the athlete runs to the spot of the
+   LAST centre symbol (the usual code). Those centre checks show whether the eyes really stayed in the middle. */
+(function(){
+  "use strict";
+  var LEVELS = [   // ecc: how far out the flash is (share of the half-width / half-height); flash: ms visible; every: ms per centre symbol; decoy: a dim grey flash in another corner
+    { ecc: .45, flash: 200, every: 1000, decoy: false }, { ecc: .55, flash: 180, every: 950, decoy: false },
+    { ecc: .65, flash: 160, every: 900,  decoy: false }, { ecc: .75, flash: 140, every: 850, decoy: false },
+    { ecc: .85, flash: 120, every: 800,  decoy: false }, { ecc: .85, flash: 110, every: 750, decoy: true },
+    { ecc: .9,  flash: 100, every: 700,  decoy: true },  { ecc: .9,  flash: 80,  every: 600, decoy: true }
+  ];
+  var CHECK_SHARE = 0.3, KINDS = ["number", "letter", "colour"];
+  // screen corner -> floor spot (the athlete faces the wall: screen left = their left; upper = front, as with the Saccade Spots arrows)
+  var CORNER = { red: [-1, -1], blue: [1, -1], green: [-1, 1], yellow: [1, 1] };
+  var WHERE = { red: "upper left (front left)", blue: "upper right (front right)", green: "lower left (back left)", yellow: "lower right (back right)" };
+  BPNYMove.create({
+    id: "move-peripheral-spots",
+    title: "Movement: Peripheral Spots",
+    subtitle: "Eyes on the centre: call out every symbol. When a dot flashes in a corner, run to that corner's spot.",
+    intro: "<p>Keep your eyes on the <b>centre</b> the whole time. Symbols change there about once a second: <b>call each one out loud</b>. At some moment a white dot <b>flashes</b> briefly in one corner of the screen: run to that corner's spot (upper left = front left, lower right = back right). The flash is too short to look at, so catch it with your side vision. Sometimes there is no flash: the centre freezes on <b>?</b>. Then run to the spot of the <b>last centre symbol</b> (1 = A = red, 2 = B = blue, 3 = C = green, 4 = D = yellow). These checks show whether your eyes stayed in the middle. From level 6 a dim grey dot can flash in another corner at the same time: ignore it.</p>" +
+      "<p class='foot'>The camera cannot hear the call-outs; a coach can check them by ear. The centre checks are what the results use to show the eyes stayed in the middle.</p>",
+    levelNames: LEVELS.map(function(L){ return "flash " + Math.round(L.ecc * 100) + "% out, " + L.flash + " ms, centre every " + (L.every / 1000).toFixed(2).replace(/0$/, "") + " s" + (L.decoy ? ", grey decoy" : ""); }),
+    defaultLevel: 1, trialChoices: [16, 20, 24, 30], defaultTrials: 20, spotChoices: [4],   // 4 spots: a centre check can ask for any of the four colours
+    fullWallCue: true,   // the whole wall during each trial, no floor map in side vision
+    extraSettings: [["optCentre", "Centre symbols to call out", "number", [["number", "Numbers (1 to 4)"], ["letter", "Letters (A to D)"], ["colour", "Colours"], ["mix", "Mix of all three"]]]],
+    accuracyLabel: "Correct moves %",
+    stepLimitMs: 3000,
+    makeTrial: function(level, api){
+      var L = LEVELS[level - 1], pool = api.pool(), sel = document.getElementById("optCentre").value;
+      var check = Math.random() < CHECK_SHARE, at = 1500 + Math.floor(Math.random() * 2000);   // flash (or freeze) 1.5 to 3.5 s into the trial
+      var n = Math.ceil(at / L.every) + 1, stream = [], prev = null;
+      for(var i = 0; i < n + 6; i++){ var c; do { c = api.pick(api.COLOURS); } while(c === prev); prev = c; stream.push({ c: c, kind: sel === "mix" ? api.pick(KINDS) : sel }); }
+      var shownAt = function(ms){ return stream[Math.min(stream.length - 1, Math.floor(ms / L.every))]; };
+      var last = shownAt(at - 1), target = check ? last.c : api.pick(pool);
+      var decoy = !check && L.decoy && Math.random() < .5 ? api.pick(pool.filter(function(c){ return c !== target; })) : null;
+      return {
+        presentMs: check ? at : at + L.flash,                // moving before the flash has ended (or before the freeze) is an early move
+        steps: [{ type: "go", spot: target.key }],
+        info: { kind: check ? "centre-check" : "peripheral", target: target.key, centreSymbols: sel, lastCentre: last.c.key, lastCentreShown: last.kind === "number" ? String(last.c.num) : last.kind === "letter" ? last.c.letter : last.c.key,
+          eccentricity: L.ecc, flashMs: check ? null : L.flash, decoy: decoy ? decoy.key : null, centreShownBefore: Math.floor((at - 1) / L.every) + 1 },
+        draw: function(ctx, r, ms){
+          var cx = r.x + r.w / 2, cy = r.y + r.h / 2, s = r.h * .13;
+          ctx.strokeStyle = "#3a4456"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, s * 1.05, 0, 7); ctx.stroke();   // centre ring
+          if(check && ms >= at){ api.text(ctx, "?", cx, cy, s * 1.4, "#f0b429", 900); return; }
+          var cur = shownAt(ms);
+          if(cur.kind === "colour"){ ctx.fillStyle = cur.c.css; ctx.beginPath(); ctx.arc(cx, cy, s * .7, 0, 7); ctx.fill(); }
+          else api.symbol(ctx, cur.c, cur.kind, cx, cy, s * 1.2);
+          if(!check && ms >= at && ms < at + L.flash){
+            var put = function(c, col){ var k = CORNER[c.key]; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + k[0] * L.ecc * (r.w / 2 - 20), cy + k[1] * L.ecc * (r.h / 2 - 20), r.h * .035, 0, 7); ctx.fill(); };
+            put(target, "#ffffff"); if(decoy) put(decoy, "#6b7280");
+          }
+        }
+      };
+    },
+    feedbackNote: function(T){ var i = T.info; return i.kind === "centre-check" ? "Centre check: the last symbol was " + i.lastCentreShown + " = " + i.lastCentre : "The dot flashed " + WHERE[i.target] + " for " + i.flashMs + " ms"; },
+    extras: function(all){
+      var s = all.filter(function(x){ return x.scored; }), pc = function(a){ return a.length ? Math.round(100 * a.filter(function(x){ return x.correct; }).length / a.length) : null; };
+      var per = s.filter(function(x){ return x.kind === "peripheral"; }), chk = s.filter(function(x){ return x.kind === "centre-check"; });
+      return { peripheralCorrectPct: pc(per), centreCheckCorrectPct: pc(chk), peripheralTrials: per.length, centreChecks: chk.length,
+        decoyTrials: per.filter(function(x){ return x.decoy; }).length, wentToDecoy: per.filter(function(x){ return x.decoy && x.chosen === x.decoy; }).length };
+    }
+  });
+})();
+</script>
+</body>
+</html>

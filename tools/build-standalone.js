@@ -33,7 +33,7 @@ for (const f of drills) {
 
 /* One file with all of them: a menu; the chosen drill then REPLACES the page (not a frame), so Chrome treats it
    like the file itself and allows the camera. "All drills" (or reloading) returns to the menu. */
-const order = ["move-colour-spots.html", "move-sequence-run.html", "move-memory-match.html", "move-rule-switch.html", "move-saccade-spots.html", "move-stop-and-go.html", "move-numbers-game.html"];
+const order = ["move-colour-spots.html", "move-sequence-run.html", "move-memory-match.html", "move-rule-switch.html", "move-saccade-spots.html", "move-stop-and-go.html", "move-numbers-game.html", "move-peripheral-spots.html"];
 built.sort((a, b) => (order.indexOf(a.file) + 1 || 99) - (order.indexOf(b.file) + 1 || 99));
 // added after the drill has built its page (the drill replaces the whole body when it starts)
 const back = '<script>(function(){ var a = document.createElement("a"); a.href = "#"; a.textContent = "\u2190 All drills"; ' +
@@ -48,7 +48,8 @@ const blurbs = {
   "move-rule-switch.html": "White frame: go to the symbol's own spot. Orange frame: go to the opposite spot.",
   "move-saccade-spots.html": "Saccade Trainer (V1) by movement: a symbol flashes in a jumping ring; run to its spot.",
   "move-stop-and-go.html": "Stop and Go (D4) by movement: green circle = run to that side; red square = stay still.",
-  "move-numbers-game.html": "Numbers Game (D17/D25) by movement: count the play, then move to the answer spot."
+  "move-numbers-game.html": "Numbers Game (D17/D25) by movement: count the play, then move to the answer spot.",
+  "move-peripheral-spots.html": "Eyes on the centre, calling out symbols; a corner dot flashes: run to its spot. Centre checks prove the eyes stayed in the middle."
 };
 const cards = built.map((b, i) => `<button class="card" onclick="go(${i})"><b>${b.title.replace(/^Movement: /, "")}</b><span>${blurbs[b.file] || ""}</span></button>`).join("");
 const all = `<!DOCTYPE html>
