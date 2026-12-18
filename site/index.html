@@ -376,7 +376,7 @@
     $("back").addEventListener("click", function(){ if(run && !run.saved && !window.confirm("Stop here? This drill's result will not be saved.")) return; stopRun(); });
     $("fs2").addEventListener("click", toggleFs);
     var f = $("fr");
-    f.addEventListener("load", function(){ try{ f.contentWindow.postMessage({ bpnyConfig: true, settings: run.settings, autostart: auto }, location.origin); }catch(e){} });
+    f.addEventListener("load", function(){ try{ f.focus(); }catch(e){} try{ f.contentWindow.postMessage({ bpnyConfig: true, settings: run.settings, autostart: auto }, location.origin); }catch(e){} });
     markSeen(d.id);
   }
   window.addEventListener("message", async function(ev){
